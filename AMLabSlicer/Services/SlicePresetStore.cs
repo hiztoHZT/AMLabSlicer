@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using AMLabSlicer.Core.Parameters;
 
 namespace AMLabSlicer.Services;
 
@@ -43,6 +44,22 @@ internal sealed class SlicePresetStore
         return group;
     }
     public SlicePresetGroup Group(string context) { var all = Load(); return Ensure(all, context); }
+    public SlicePresetGroup AtomGroup(string context, double nozzle)
+    {
+        var all = Load();
+        var group = Ensure(all, context);
+        var selected = group.Presets.Single(p => p.Id == group.SelectedId);
+        // Freeze the initial widths and converted layer height in mm, even if
+        // only a different field is edited before the next nozzle change.
+        var values = selected.Values;
+        if (values.ContainsKey("atom.layer_height_ratio") || values.ContainsKey("atom.flow_ratio") ||
+            AtomProcessParameters.Fields.Any(field => !values.ContainsKey(field.Key)))
+        {
+            AtomProcessParameters.Upgrade(values, nozzle);
+            LocalJsonFile.Save(path, all);
+        }
+        return group;
+    }
     public Dictionary<string,string> Read(string context)
     {
         var parts=context.Split('#',2); var group=Group(parts[0]);

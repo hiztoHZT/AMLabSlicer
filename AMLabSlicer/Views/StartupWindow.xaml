@@ -29,9 +29,9 @@
                                       IsHitTestVisible="False">
                     <svg:SvgViewbox Source="/Assets/Images/AMLab_logo_rgb.svg" Stretch="Uniform"/>
                 </controls:PrintReveal>
-                <TextBlock Text="AMLab" FontSize="26" FontWeight="SemiBold"
-                           Foreground="{DynamicResource PrimaryTextBrush}"
-                           HorizontalAlignment="Center" Margin="0,20,0,0"/>
+                <ContentControl Template="{DynamicResource AMLabWordmarkTemplate}"
+                                Width="110" Height="26" HorizontalAlignment="Center" Margin="0,20,0,0"
+                                AutomationProperties.Name="AMLab" IsHitTestVisible="False"/>
             </StackPanel>
             <TextBlock x:Name="StatusText" Grid.Row="2" Text="{loc:Text Key='正在启动…'}"
                        Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center"

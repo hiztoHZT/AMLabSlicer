@@ -1,0 +1,549 @@
+<UserControl x:Class="AMLabSlicer.Views.PreviewWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hx="http://helix-toolkit.org/wpf/SharpDX"
+             xmlns:controls="clr-namespace:AMLabSlicer.Controls"
+             xmlns:loc="clr-namespace:AMLabSlicer.Plugin.Wpf.Localization;assembly=AMLabSlicer.Plugin.Wpf">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhen"/>
+        <Style x:Key="PreviewCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource UiCornerRadius}"/>
+            <Setter Property="Padding" Value="{StaticResource UiCardPadding}"/>
+        </Style>
+        <Style x:Key="PreviewRulerTip" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource UiCornerRadius}"/>
+            <Setter Property="Padding" Value="{DynamicResource UiToolTipPadding}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+        </Style>
+        <Style x:Key="PreviewHeading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+        </Style>
+        <Style x:Key="PreviewMuted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style x:Key="PreviewRulerInput" TargetType="controls:PreviewPositionInput" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MaxLength" Value="11"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:PreviewPositionInput">
+                        <Border Background="Transparent">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="EditorFrame" CornerRadius="{StaticResource UiCornerRadius}" SnapsToDevicePixels="True">
+                                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
+                                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"/>
+                                </Border>
+                                <TextBlock x:Name="Total" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Text="{Binding Maximum, RelativeSource={RelativeSource TemplatedParent}, StringFormat='/{0}'}"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsReadOnly" Value="False">
+                                <Setter TargetName="EditorFrame" Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                                <Setter TargetName="EditorFrame" Property="BorderBrush" Value="{DynamicResource ControlFocusBorderBrush}"/>
+                                <Setter TargetName="EditorFrame" Property="BorderThickness" Value="1"/>
+                                <Setter TargetName="EditorFrame" Property="Padding" Value="{StaticResource UiInputPadding}"/>
+                                <Setter TargetName="EditorFrame" Property="MinHeight" Value="{DynamicResource UiInputHeight}"/>
+                                <Setter TargetName="EditorFrame" Property="MinWidth" Value="64"/>
+                                <Setter TargetName="Total" Property="Margin" Value="4,0,0,0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsReadOnly" Value="False">
+                    <Setter Property="Cursor" Value="IBeam"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PreviewValue" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PreviewList" TargetType="ListBox">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" BorderThickness="2,0,0,0" BorderBrush="Transparent"
+                                            Background="Transparent" Padding="4,3">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource MutedAccentBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="PreviewSourceGroupHeader">
+            <DockPanel x:Name="GroupHeader" Background="Transparent">
+                <TextBlock x:Name="GroupArrow" DockPanel.Dock="Left" Width="15" Text="▸"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding GroupCount}" Style="{StaticResource PreviewMuted}"/>
+                <TextBlock Text="{loc:LocalizedBinding Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="GroupArrow" Property="Text" Value="▾"/>
+                    <Setter TargetName="GroupHeader" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="PinnedSourceGroupStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Padding" Value="6,3,4,3"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PinnedHeaderFrame" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,0,0,1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PinnedHeaderFrame" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="PinnedHeaderFrame" Property="BorderBrush" Value="{DynamicResource ControlFocusBorderBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PreviewEyeToggle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="{DynamicResource UiInputHeight}"/>
+            <Setter Property="Height" Value="{DynamicResource UiInputHeight}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="ToolTip" Value="{loc:Text Key='显示/隐藏'}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="EyeFrame" Background="{TemplateBinding Background}" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="{StaticResource UiCornerRadius}">
+                            <Path x:Name="EyeIcon" Data="{StaticResource VisibilityEyeOffIconGeometry}"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="16"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="EyeIcon" Property="Data" Value="{StaticResource VisibilityEyeIconGeometry}"/>
+                                <Setter TargetName="EyeIcon" Property="Stroke" Value="{DynamicResource PrimaryTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="EyeFrame" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="EyeFrame" Property="BorderBrush" Value="{DynamicResource ControlFocusBorderBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PreviewTraceToggle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,2,10,2"/>
+        </Style>
+        <Style x:Key="PreviewSplitter" TargetType="GridSplitter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="PreviewLayout" Margin="{StaticResource UiWorkspaceMargin}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SourcePanelColumn" Width="260"/>
+            <ColumnDefinition x:Name="SourceSplitterColumn" Width="4"/>
+            <ColumnDefinition x:Name="ViewportColumn" Width="*" MinWidth="320"/>
+            <ColumnDefinition x:Name="InspectorSplitterColumn" Width="4"/>
+            <ColumnDefinition x:Name="InspectorPanelColumn" Width="256"/>
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="SourcePanel" Visibility="{Binding IsSourcePanelOpen, Converter={StaticResource VisibleWhen}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource PreviewCard}" Margin="0,0,0,4">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PreviewHeading}" Text="{loc:Text Key='文件信息'}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.Resources>
+                            <Style x:Key="FileLabel" TargetType="TextBlock" BasedOn="{StaticResource PreviewMuted}">
+                                <Setter Property="Margin" Value="0,2,10,2"/>
+                            </Style>
+                            <Style x:Key="FileValue" TargetType="TextBlock" BasedOn="{StaticResource PreviewValue}">
+                                <Setter Property="Margin" Value="0,2"/>
+                            </Style>
+                        </Grid.Resources>
+                        <TextBlock Grid.Row="0" Style="{StaticResource FileLabel}" Text="{loc:Text Key='G-code 名称'}"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource FileValue}" Text="{Binding FileName}"/>
+                        <TextBlock Grid.Row="1" Style="{StaticResource FileLabel}" Text="{loc:Text Key='算法名称'}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource FileValue}" Text="{Binding AlgorithmName}"/>
+                        <TextBlock Grid.Row="2" Style="{StaticResource FileLabel}" Text="{loc:Text Key='算法版本'}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource FileValue}" Text="{Binding AlgorithmVersion}"/>
+                        <TextBlock Grid.Row="3" Style="{StaticResource FileLabel}" Text="{loc:Text Key='打印机配置'}"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource FileValue}" Text="{Binding PrinterConfiguration}"/>
+                        <TextBlock Grid.Row="4" Style="{StaticResource FileLabel}" Text="{loc:Text Key='算法配置'}"/>
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource FileValue}" Text="{Binding AlgorithmConfiguration}"/>
+                        <TextBlock Grid.Row="5" Style="{StaticResource FileLabel}" Text="{loc:Text Key='预计时间'}"/>
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource FileValue}"
+                                   Text="{loc:LocalizedBinding EstimatedTime}" ToolTip="{loc:LocalizedBinding EstimatedTimeNote}"/>
+                    </Grid>
+                    <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="{loc:Text Key='最近切片'}" Command="{Binding ShowLatestCommand}"
+                                IsEnabled="{Binding HasLatest}" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,4,0"/>
+                        <Button Content="{loc:Text Key='打开 G-code'}" Command="{Binding OpenGCodeCommand}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Grid.Row="1" Style="{StaticResource PreviewCard}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <TextBlock DockPanel.Dock="Right" Text="{loc:LocalizedBinding LayerTitle}" Style="{StaticResource PreviewMuted}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource PreviewHeading}" Text="{loc:LocalizedBinding ListingTitle}"/>
+                    </DockPanel>
+                    <DockPanel>
+                        <Button x:Name="PinnedSourceGroup" DockPanel.Dock="Top" Visibility="Collapsed"
+                                Style="{StaticResource PinnedSourceGroupStyle}" ContentTemplate="{StaticResource PreviewSourceGroupHeader}"
+                                AutomationProperties.Name="{loc:LocalizedBinding Content.Text, ElementName=PinnedSourceGroup}"
+                                Click="PinnedSourceGroupClick" PreviewMouseWheel="PinnedSourceGroupWheel"/>
+                        <ListBox x:Name="SourceList" Style="{StaticResource PreviewList}" ItemsSource="{Binding Listing}"
+                                 VirtualizingPanel.ScrollUnit="Item" ScrollViewer.ScrollChanged="OnSourceListScrollChanged"
+                                 SelectionChanged="SourceSelectionChanged" PreviewKeyDown="SourceKeyDown">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <DockPanel x:Name="SourceLine">
+                                            <TextBlock DockPanel.Dock="Left" Width="56" Text="{Binding SourceNumber}" FontFamily="Consolas"
+                                                       Style="{StaticResource PreviewMuted}"/>
+                                            <TextBlock Text="{Binding Text}" FontFamily="Consolas" Style="{StaticResource PreviewValue}"/>
+                                        </DockPanel>
+                                        <ContentControl x:Name="SourceGroup" Content="{Binding}" ContentTemplate="{StaticResource PreviewSourceGroupHeader}"
+                                                        Visibility="Collapsed" Focusable="False"
+                                                        HorizontalContentAlignment="Stretch" MouseLeftButtonDown="SourceGroupClick"/>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                            <Setter TargetName="SourceLine" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="SourceGroup" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <GridSplitter x:Name="SourceSplitter" Grid.Column="1" HorizontalAlignment="Stretch" ResizeDirection="Columns"
+                      ResizeBehavior="PreviousAndNext" Style="{StaticResource PreviewSplitter}"
+                      Visibility="{Binding IsSourcePanelOpen, Converter={StaticResource VisibleWhen}}"
+                      DragCompleted="PanelSplitterDragCompleted" KeyUp="PanelSplitterKeyUp"/>
+
+        <Border Grid.Column="2" x:Name="PreviewFrame" CornerRadius="{StaticResource UiCornerRadius}"
+                Background="{DynamicResource ViewportBackgroundBrush}" BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                BorderThickness="1" ClipToBounds="True">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <hx:Viewport3DX x:Name="Viewport" Grid.ColumnSpan="2" Grid.RowSpan="3"
+                                 ModelUpDirection="0,0,1" ShowViewCube="False" ShowCoordinateSystem="False"
+                                 BackgroundColor="{DynamicResource PreviewViewportColor}"
+                                 UseDefaultGestures="False" IsInertiaEnabled="False"
+                                 IsPanEnabled="False" IsRotationEnabled="False" IsZoomEnabled="False" IsMoveEnabled="False">
+                    <hx:AmbientLight3D Color="#666666"/>
+                    <hx:DirectionalLight3D Direction="{Binding Camera.LookDirection, ElementName=Viewport}" Color="#B3B3B3"/>
+                    <hx:LineGeometryModel3D x:Name="Platform" Color="{DynamicResource BuildGridMajorColor}"
+                                            Thickness="0.7" IsHitTestVisible="False"/>
+                    <hx:GroupModel3D x:Name="TravelGroup" Visibility="{Binding ShowTravel, Converter={StaticResource VisibleWhen}}"/>
+                    <hx:GroupModel3D x:Name="RewindGroup" Visibility="{Binding ShowRewind, Converter={StaticResource VisibleWhen}}"/>
+                    <hx:GroupModel3D x:Name="DepositGroup" Visibility="{Binding ShowDeposit, Converter={StaticResource VisibleWhen}}"/>
+                    <hx:LineGeometryModel3D x:Name="HoverPoseMarker" Color="{DynamicResource PreviewHoverColor}"
+                                            Thickness="2.5" IsHitTestVisible="False"/>
+                    <hx:LineGeometryModel3D x:Name="PoseMarker" Color="{DynamicResource PreviewPoseColor}"
+                                            Thickness="2.5" IsHitTestVisible="False"/>
+                </hx:Viewport3DX>
+
+                <DockPanel Grid.ColumnSpan="2" LastChildFill="True" Margin="8,6"
+                           Visibility="{Binding HasScene, Converter={StaticResource VisibleWhen}}">
+                    <Button DockPanel.Dock="Right" Content="{loc:Text Key='适应轨迹'}" Click="FitPath"
+                            Style="{StaticResource SecondaryActionButtonStyle}"/>
+                    <ComboBox DockPanel.Dock="Right" SelectedIndex="{Binding CoordinateViewIndex, Mode=TwoWay}"
+                              Margin="4,0" Visibility="{Binding CanShowWorkpiece, Converter={StaticResource VisibleWhen}}">
+                        <ComboBox.Style>
+                            <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ComboBox.Style>
+                        <ComboBoxItem Content="{loc:Text Key='工件坐标'}"/>
+                        <ComboBoxItem Content="{loc:Text Key='指令坐标'}"/>
+                    </ComboBox>
+                    <TextBlock Text="{loc:LocalizedBinding LayerDisplayTitle}" Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </DockPanel>
+                <Grid Grid.Row="1" Margin="8,0,4,8"
+                      Visibility="{Binding HasLayers, Converter={StaticResource VisibleWhen}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <controls:PreviewPositionInput x:Name="LayerInput" Margin="0,0,0,5" HorizontalAlignment="Left"
+                            Value="{Binding LayerNumber, Mode=TwoWay}" Minimum="{Binding LayerMinimum}" Maximum="{Binding LayerCount}"
+                            Style="{StaticResource PreviewRulerInput}" PreviewMouseWheel="WheelLayer"
+                            MouseLeave="OnRulerInputMouseLeave"
+                            AutomationProperties.Name="{loc:Text Key='层号'}"/>
+                    <controls:PreviewRulerSlider x:Name="LayerSlider" Grid.Row="1" Orientation="Vertical"
+                            HorizontalAlignment="Left" HoverValueChanged="OnLayerHoverChanged" PreviewMouseWheel="WheelLayer"
+                            SizeChanged="RulerPlacementChanged" Style="{StaticResource PreviewRulerSlider}"
+                            Width="{StaticResource UiPreviewRulerBreadth}"
+                            Minimum="{Binding LayerMinimum}" Maximum="{Binding LayerCount}" Value="{Binding LayerNumber, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:Text Key='层号'}"/>
+                </Grid>
+
+                <Viewbox x:Name="ViewCubeHost" Grid.Row="2"
+                         Width="{Binding AppPrefs.ViewCubeSize, FallbackValue=100}"
+                         Height="{Binding AppPrefs.ViewCubeSize, FallbackValue=100}"
+                         HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                         Margin="{StaticResource UiViewCubeMargin}">
+                    <Viewbox.Style>
+                        <Style TargetType="Viewbox">
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding AppPrefs.ShowViewCube}" Value="False"/>
+                                        <Condition Binding="{Binding AppPrefs.ShowCoordinateSystem}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Viewbox.Style>
+                    <controls:ViewportViewCube x:Name="ViewCube"/>
+                </Viewbox>
+                <Border Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                        Padding="12,8" CornerRadius="{StaticResource UiCornerRadius}" Background="{DynamicResource SurfaceElevatedBrush}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{loc:LocalizedBinding Status}" TextWrapping="Wrap" MaxWidth="360"/>
+                </Border>
+                <Grid Grid.Row="2" Grid.Column="1" Margin="8,0,8,20" VerticalAlignment="Bottom"
+                      Visibility="{Binding HasSource, Converter={StaticResource VisibleWhen}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <controls:PreviewRulerSlider x:Name="LineSlider" Margin="0,0,8,0"
+                            HoverValueChanged="OnLineHoverChanged" PreviewMouseWheel="WheelLine" SizeChanged="RulerPlacementChanged"
+                            Style="{StaticResource PreviewRulerSlider}" Height="{StaticResource UiPreviewRulerBreadth}"
+                            Minimum="{Binding LineMinimum}" Maximum="{Binding LineCount}" Value="{Binding LineNumber, Mode=TwoWay}"
+                            AutomationProperties.Name="{loc:LocalizedBinding LineTitle}"/>
+                    <controls:PreviewPositionInput x:Name="LineInput" Grid.Column="1"
+                            Value="{Binding LineNumber, Mode=TwoWay}" Minimum="{Binding LineMinimum}" Maximum="{Binding LineCount}"
+                            Style="{StaticResource PreviewRulerInput}" PreviewMouseWheel="WheelLine"
+                            MouseLeave="OnRulerInputMouseLeave"
+                            AutomationProperties.Name="{loc:LocalizedBinding LineTitle}"/>
+                </Grid>
+                <Canvas x:Name="RulerOverlay" Grid.RowSpan="3" Grid.ColumnSpan="2" IsHitTestVisible="False"
+                        SizeChanged="RulerPlacementChanged">
+                    <Border x:Name="LayerRulerTip" Style="{StaticResource PreviewRulerTip}">
+                        <TextBlock x:Name="LayerRulerTipText" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    </Border>
+                    <Border x:Name="LineRulerTip" Style="{StaticResource PreviewRulerTip}">
+                        <TextBlock x:Name="LineRulerTipText" FontFamily="Consolas" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    </Border>
+                </Canvas>
+            </Grid>
+        </Border>
+        <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" HorizontalAlignment="Stretch" ResizeDirection="Columns"
+                      ResizeBehavior="PreviousAndNext" Style="{StaticResource PreviewSplitter}"
+                      Visibility="{Binding IsInspectorPanelOpen, Converter={StaticResource VisibleWhen}}"
+                      DragCompleted="PanelSplitterDragCompleted" KeyUp="PanelSplitterKeyUp"/>
+
+        <Grid x:Name="InspectorPanel" Grid.Column="4"
+              Visibility="{Binding IsInspectorPanelOpen, Converter={StaticResource VisibleWhen}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="11*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="9*"/>
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource PreviewCard}" Margin="0,0,0,4">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <TextBlock DockPanel.Dock="Right" Text="{loc:LocalizedBinding VisibleLayersLabel}" Style="{StaticResource PreviewMuted}"
+                                   TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
+                        <TextBlock Style="{StaticResource PreviewHeading}" Text="{loc:Text Key='图层'}"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6" IsEnabled="{Binding HasSource}">
+                        <CheckBox Content="{loc:Text Key='只看当前'}" IsChecked="{Binding OnlyCurrentLayer}" VerticalAlignment="Center" Margin="0,2,8,2"/>
+                        <Button Content="{loc:Text Key='显示全部'}" Command="{Binding ShowAllLayersCommand}"
+                                Style="{StaticResource SecondaryActionButtonStyle}"/>
+                    </WrapPanel>
+                    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{StaticResource UiCornerRadius}" ClipToBounds="True">
+                        <ListBox x:Name="LayerList" Style="{StaticResource PreviewList}" ItemsSource="{Binding Layers}"
+                                 SelectionChanged="LayerSelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsVisible, Mode=TwoWay}"
+                                                      Style="{StaticResource PreviewEyeToggle}" AutomationProperties.Name="{loc:LocalizedBinding Title}"/>
+                                        <TextBlock x:Name="LayerName" Text="{loc:LocalizedBinding Title}" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{loc:LocalizedBinding Title}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsVisible}" Value="False">
+                                            <Setter TargetName="LayerName" Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="1" Style="{StaticResource PreviewCard}" Margin="0,0,0,4">
+                <Expander IsExpanded="True" IsEnabled="{Binding HasScene}">
+                    <Expander.Header>
+                        <TextBlock Text="{loc:Text Key='轨迹类型'}" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    </Expander.Header>
+                    <WrapPanel Margin="0,4,0,0">
+                        <CheckBox IsChecked="{Binding ShowDeposit}" Style="{StaticResource PreviewTraceToggle}"
+                                  AutomationProperties.Name="{loc:Text Key='沉积轨迹'}">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="10" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,4,0">
+                                    <Rectangle.Fill><SolidColorBrush Color="{DynamicResource PreviewDepositColor}"/></Rectangle.Fill>
+                                </Rectangle>
+                                <TextBlock Text="{loc:Text Key='沉积轨迹'}"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding ShowTravel}" Style="{StaticResource PreviewTraceToggle}"
+                                  AutomationProperties.Name="{loc:Text Key='空移轨迹'}">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="10" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,4,0">
+                                    <Rectangle.Fill><SolidColorBrush Color="{DynamicResource PreviewTravelColor}"/></Rectangle.Fill>
+                                </Rectangle>
+                                <TextBlock Text="{loc:Text Key='空移轨迹'}"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding ShowRewind}" Style="{StaticResource PreviewTraceToggle}"
+                                  Visibility="{Binding HasRewind, Converter={StaticResource VisibleWhen}}"
+                                  AutomationProperties.Name="{loc:Text Key='B 轴回绕'}">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="10" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,4,0">
+                                    <Rectangle.Fill><SolidColorBrush Color="{DynamicResource PreviewRewindColor}"/></Rectangle.Fill>
+                                </Rectangle>
+                                <TextBlock Text="{loc:Text Key='B 轴回绕'}"/>
+                            </StackPanel>
+                        </CheckBox>
+                    </WrapPanel>
+                </Expander>
+            </Border>
+            <Border Grid.Row="2" Style="{StaticResource PreviewCard}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PreviewHeading}" Text="{loc:Text Key='当前指令解析'}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBox Text="{Binding RawInstruction, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas"
+                                     TextWrapping="Wrap" AutomationProperties.Name="{loc:Text Key='原始指令'}"
+                                     Visibility="{Binding HasSource, Converter={StaticResource VisibleWhen}}"/>
+                            <DockPanel Margin="0,6,0,5">
+                                <TextBlock DockPanel.Dock="Right" Text="{loc:LocalizedBinding SourceLineLabel}" Style="{StaticResource PreviewMuted}"
+                                           TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
+                                <TextBlock Text="{loc:LocalizedBinding InstructionDescription}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding InstructionValues}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,0,0,1"
+                                                Padding="2,4">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Key}" FontFamily="Consolas" Margin="0,0,12,0"
+                                                           Style="{StaticResource PreviewMuted}"/>
+                                                <TextBlock Text="{Binding Value}" FontFamily="Consolas" TextAlignment="Right"
+                                                           Style="{StaticResource PreviewValue}"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding Notes}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{loc:LocalizedBinding .}" TextWrapping="Wrap" Margin="0,2"/></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

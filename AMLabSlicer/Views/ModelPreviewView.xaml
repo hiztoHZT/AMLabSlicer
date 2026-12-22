@@ -5,6 +5,7 @@
     xmlns:loc="clr-namespace:AMLabSlicer.Plugin.Wpf.Localization;assembly=AMLabSlicer.Plugin.Wpf"
              xmlns:svg="clr-namespace:SharpVectors.Converters;assembly=SharpVectors.Converters.Wpf"
              xmlns:hx="http://helix-toolkit.org/wpf/SharpDX"
+             xmlns:controls="clr-namespace:AMLabSlicer.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              AllowDrop="True" PreviewDragEnter="ModelFiles_DragOver" PreviewDragOver="ModelFiles_DragOver" PreviewDrop="ModelFiles_Drop"
@@ -391,11 +392,8 @@
         <!-- 2D 悬浮 ViewCube 小视口 -->
         <Viewbox Width="{Binding AppPrefs.ViewCubeSize, FallbackValue=100}"
                  Height="{Binding AppPrefs.ViewCubeSize, FallbackValue=100}"
-                 HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20,0,0,20">
-            <Canvas x:Name="ViewCubeCanvas" Width="100" Height="100" Background="#01000000"
-                    MouseLeftButtonDown="ViewCubeCanvas_MouseLeftButtonDown"
-                    MouseMove="ViewCubeCanvas_MouseMove"
-                    MouseLeave="ViewCubeCanvas_MouseLeave"/>
+                 HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="{StaticResource UiViewCubeMargin}">
+            <controls:ViewportViewCube x:Name="ViewCube"/>
         </Viewbox>
 
         <!-- 左侧面板折叠按钮 -->

@@ -21,6 +21,10 @@
     <Protobuf Include="..\Protos\slicer.proto" GrpcServices="Both" />
     <ProjectReference Include="../AMLabSlicer.Engine.Atom/AMLabSlicer.Engine.Atom.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup>
+    <UpToDateCheckBuilt Include="bin/$(Configuration)/package/engines/atom/amlab_kinematics.dll" Original="../AMLabSlicer.Engine.Atom/bin/$(Configuration)/package/amlab_kinematics.dll" />
+    <UpToDateCheckBuilt Include="bin/$(Configuration)/package/engines/atom/AMLabSlicer.Engine.Atom.dll" Original="../AMLabSlicer.Engine.Atom/bin/$(Configuration)/package/AMLabSlicer.Engine.Atom.dll" />
+  </ItemGroup>
   <Target Name="StageAtomRuntime" AfterTargets="Build">
     <ItemGroup><AtomRuntime Include="$(MSBuildThisFileDirectory)../AMLabSlicer.Engine.Atom/bin/$(Configuration)/package/**/*" /></ItemGroup>
     <Copy SourceFiles="@(AtomRuntime)" DestinationFiles="@(AtomRuntime->'$(TargetDir)engines/atom/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />

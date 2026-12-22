@@ -150,8 +150,8 @@ API int amlab_refinement_failure(double* output){if(!output)return 1;std::copy(r
 // opts: position mm, direction degrees, max material segment mm, max joint angle degrees.
 // Output rows XYZAB, material distance, deposit. outputCount reports required capacity.
 // 4=capacity, 5=ambiguous opposite normals, 6=refinement exhausted, 7=allocation failure.
-API int amlab_refine(const double* input,int count,const double* limits,double firstLayer,
- const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis){
+static int refineOnce(const double* input,int count,const double* limits,double firstLayer,
+ const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis,int* sourceIndices){
  if(!outputCount||!errorPoint||!errorAxis)return 1;
  *outputCount=0;*errorPoint=-1;*errorAxis=-1;std::fill(refinementFailure,refinementFailure+30,0.0);
  if(count<2||count>1000000||capacity<0||!valid(input,count*7)||!valid(opts,4))return 1;
@@ -159,6 +159,11 @@ API int amlab_refine(const double* input,int count,const double* limits,double f
  if(opts[1]>180||opts[3]>180)return 1;
  try{
   std::vector<double> points(input,input+count*7),poses;
+  std::vector<int> source;
+  if(sourceIndices){
+   source.resize(count);
+   for(int i=0;i<count;i++)source[i]=i;
+  }
   for(int i=0;i<count;i++){
    double* p=points.data()+i*7;double norm=std::hypot(std::hypot(p[3],p[4]),p[5]);
    if(norm<1e-6||!std::isfinite(norm)){*errorPoint=i;return 1;}
@@ -169,6 +174,8 @@ API int amlab_refine(const double* input,int count,const double* limits,double f
    int status=amlab_plan(points.data(),n,limits,firstLayer,poses.data(),errorPoint,errorAxis);
    if(status)return status;
    std::vector<double> next;next.reserve(points.size());next.insert(next.end(),points.begin(),points.begin()+7);
+   std::vector<int> nextSource;
+   if(sourceIndices){nextSource.reserve(n);nextSource.push_back(source[0]);}
    bool changed=false;
    for(int i=1;i<n;i++){
     const double* p0=points.data()+(i-1)*7;const double* p1=points.data()+i*7;
@@ -188,18 +195,62 @@ API int amlab_refine(const double* input,int count,const double* limits,double f
      double norm=std::hypot(std::hypot(mid[3],mid[4]),mid[5]);
      if(norm<1e-8){*errorPoint=i;return 5;}
      for(int j=3;j<6;j++)mid[j]/=norm;
+     if(sourceIndices)nextSource.push_back(source[i]);
      next.insert(next.end(),mid,mid+7);changed=true;
     }
+    if(sourceIndices)nextSource.push_back(source[i]);
     next.insert(next.end(),p1,p1+7);
     if(next.size()/7>1000000){*errorPoint=i;return 6;}
    }
    if(!changed){
     *outputCount=n;if(capacity<n||!output)return 4;
+    if(sourceIndices)std::copy(source.begin(),source.end(),sourceIndices);
     for(int i=0;i<n;i++){std::copy(poses.data()+i*6,poses.data()+i*6+6,output+i*7);output[i*7+6]=points[i*7+6];}
     return 0;
    }
    points.swap(next);
+   source.swap(nextSource);
   }
  }catch(const std::bad_alloc&){return 7;}catch(...){return 1;}
  return 6;
+}
+
+API int amlab_refine_indexed(const double* input,int count,const double* limits,double firstLayer,
+ const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis,int* sourceIndices){
+ int status=refineOnce(input,count,limits,firstLayer,opts,capacity,output,outputCount,errorPoint,errorAxis,sourceIndices);
+ // Retry only an exhausted bisection at the north pole, never a limit,
+ // capacity or antipodal-normal error. Near vertical, tiny XY roundoff
+ // determines an arbitrary B angle even though the tool axis barely moves.
+ if(status!=6 || refinementFailure[29]!=20)return status;
+ const double cap=std::min(1e-4,opts[1]*0.001);
+ auto nearPole=[&](const double* p) {
+  return p[5]>0 && std::hypot(p[3],p[4])<=p[5]*std::tan(cap*d);
+ };
+ if(!nearPole(refinementFailure) && !nearPole(refinementFailure+7))return status;
+ try {
+  std::vector<double> stable(input,input+count*7);
+  auto upward=[](const double* p) {
+   return p[5]>=std::hypot(p[3],p[4]); // within 45 degrees of vertical
+  };
+  bool changed=false;
+  for(int i=0;i<count;i++){
+   const double* p=input+i*7;
+   if(!nearPole(p) || (p[3]==0 && p[4]==0))continue;
+   if((i && !upward(p-7)) || (i+1<count && !upward(p+7)))continue;
+   stable[i*7+3]=stable[i*7+4]=0;
+   stable[i*7+5]=1;
+   changed=true;
+  }
+  if(!changed)return status;
+  // Endpoints move by at most cap. For neighbouring normals in this
+  // cone, reserve twice that angle for their shortest-arc interpolation.
+  double tighter[4]={opts[0],opts[1]-2*cap,opts[2],opts[3]};
+  return refineOnce(stable.data(),count,limits,firstLayer,tighter,capacity,output,
+                    outputCount,errorPoint,errorAxis,sourceIndices);
+ }catch(const std::bad_alloc&){return 7;}catch(...){return 1;}
+}
+
+API int amlab_refine(const double* input,int count,const double* limits,double firstLayer,
+ const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis){
+ return amlab_refine_indexed(input,count,limits,firstLayer,opts,capacity,output,outputCount,errorPoint,errorAxis,nullptr);
 }

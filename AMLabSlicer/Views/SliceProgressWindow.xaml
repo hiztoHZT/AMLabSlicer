@@ -10,7 +10,9 @@
     <controls:PrintReveal x:Name="LogoReveal" Width="128" Height="99" Profile="AMLabLogo" Duration="0:0:2" AutoPlay="True" IsLooping="True" EasingSpline="0.6,0 0.4,1">
      <svg:SvgViewbox Source="pack://application:,,,/AMLabSlicer.UI;component/Assets/Images/AMLab_logo_rgb.svg" Stretch="Uniform"/>
     </controls:PrintReveal>
-    <TextBlock Text="AMLab" HorizontalAlignment="Center" FontSize="22" Margin="0,12,0,0"/>
+    <ContentControl Template="{DynamicResource AMLabWordmarkTemplate}"
+                    Width="93" Height="22" HorizontalAlignment="Center" Margin="0,12,0,0"
+                    AutomationProperties.Name="AMLab" IsHitTestVisible="False"/>
    </StackPanel>
    <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <TextBlock Text="{Binding MethodName}" FontWeight="SemiBold" Margin="0,0,0,8"/>

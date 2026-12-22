@@ -256,7 +256,10 @@ namespace AMLabSlicer.ViewModel
 
                 // 缓存旧参数用于继承
                 var scope = (_printers?.GetActiveSnapshot().Id ?? "default") + "|" + algorithm;
-                var group = _slicePresets.Group(scope);
+                var group = algorithm == "atom.nonplanar.v1" && response.Parameters.Any(p => p.Key == "atom.layer_height") &&
+                    _printers?.GetActiveSnapshot() is { } atomPrinter
+                    ? _slicePresets.AtomGroup(scope, AtomProcessParameters.Nozzle(atomPrinter))
+                    : _slicePresets.Group(scope);
                 _loadingPresets = true;
                 ParameterPresets.Clear();
                 foreach (var preset in group.Presets) ParameterPresets.Add(preset);
@@ -265,7 +268,7 @@ namespace AMLabSlicer.ViewModel
                 _loadingPresets = false;
                 var context = scope + "#" + group.SelectedId;
                 _parameterValuesByAlgorithm.TryGetValue(context, out var previousValues);
-                var savedValues = _slicePresets.Read(context);
+                var savedValues = group.Presets.Single(p => p.Id == group.SelectedId).Values;
 
                 _parameterStore.ClearAll();
 
@@ -373,6 +376,8 @@ namespace AMLabSlicer.ViewModel
             }
         }
 
+        internal event Action<Artifact, SliceRequest, AMLabSlicer.Core.Toolpaths.GCodeFileInfo>? PreviewResultReady;
+
         [RelayCommand]
         private async Task StartSlicingAsync()
         {
@@ -395,15 +400,30 @@ namespace AMLabSlicer.ViewModel
                     return;
                 }
 
-                var result = await _dialogs.SliceWithProgressAsync(_slicingService, req, SelectedAlgorithm.DisplayName);
+                var method = SelectedAlgorithm.DisplayName;
+                var version = SelectedAlgorithm.Version;
+                req.AlgorithmPresetName = SelectedParameterPreset?.Name ?? "";
+                var result = await _dialogs.SliceWithProgressAsync(_slicingService, req, method);
                 if (result == null) return;
-                var artifact = result.Artifacts.FirstOrDefault(a => a.Kind == "gcode")
-                    ?? result.Artifacts.FirstOrDefault(a => a.Kind == "toolpath.xyzab.json")
-                    ?? result.Artifacts.FirstOrDefault(a => a.Kind == "toolpath.ply");
-                if (artifact == null || artifact.Data.Length == 0)
+                var artifact = result.Artifacts.FirstOrDefault(a => a.Kind == "gcode" && a.Data.Length > 0)
+                    ?? result.Artifacts.FirstOrDefault(a => a.Kind == "toolpath.xyzab.json" && a.Data.Length > 0)
+                    ?? result.Artifacts.FirstOrDefault(a => a.Kind == "toolpath.ply" && a.Data.Length > 0);
+                if (artifact == null)
                 {
                     _dialogs.ShowMessage("切片成功，但后端没有返回可保存的路径文件。", "结果缺失");
                     return;
+                }
+                if (artifact.Kind is "gcode" or "toolpath.xyzab.json")
+                {
+                    var fileInfo = new AMLabSlicer.Core.Toolpaths.GCodeFileInfo(method, version,
+                        artifact.Metadata.GetValueOrDefault("machine_profile") ?? req.Printer?.Name ?? "", req.AlgorithmPresetName,
+                        result.EstimatedTimeSec);
+                    if (artifact.Kind == "gcode")
+                    {
+                        artifact = artifact.Clone();
+                        artifact.Data = AddPreviewHeader(artifact.Data, fileInfo.ToCommentHeader());
+                    }
+                    PreviewResultReady?.Invoke(artifact, req, fileInfo);
                 }
                 _dialogs.ShowSliceCompletion(artifact, req.Printer?.Name ?? "未选择打印机", result.Message);
             }
@@ -411,6 +431,19 @@ namespace AMLabSlicer.ViewModel
             {
                 _dialogs.ShowMessage("发送切片请求失败: " + ex.Message);
             }
+        }
+
+        private static Google.Protobuf.ByteString AddPreviewHeader(Google.Protobuf.ByteString data, string header)
+        {
+            var encoding = System.Text.Encoding.UTF8;
+            byte[] headerBytes = encoding.GetBytes(header);
+            int bomLength = data.Span.StartsWith(encoding.Preamble) ? encoding.Preamble.Length : 0;
+            if (data.Span[bomLength..].StartsWith(headerBytes)) return data;
+            var output = new byte[headerBytes.Length + data.Length];
+            data.Span[..bomLength].CopyTo(output);
+            headerBytes.CopyTo(output, bomLength);
+            data.Span[bomLength..].CopyTo(output.AsSpan(bomLength + headerBytes.Length));
+            return Google.Protobuf.ByteString.CopyFrom(output);
         }
         /// <summary>
         /// </summary>

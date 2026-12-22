@@ -18,6 +18,9 @@
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)/../AMLabSlicer.Kinematics.Native/build.ps1&quot;" />
   </Target>
   <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <!-- VS must invoke the native build even when the C# assembly is current. -->
+    <UpToDateCheckInput Include="../AMLabSlicer.Kinematics.Native/kinematics.h;../AMLabSlicer.Kinematics.Native/kinematics.cpp;../AMLabSlicer.Kinematics.Native/build.ps1" Set="NativeKinematics" />
+    <UpToDateCheckOutput Include="../AMLabSlicer.Kinematics.Native/bin/amlab_kinematics.dll" Set="NativeKinematics" />
     <Content Include="../AMLabSlicer.Kinematics.Native/bin/amlab_kinematics.dll" Link="amlab_kinematics.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

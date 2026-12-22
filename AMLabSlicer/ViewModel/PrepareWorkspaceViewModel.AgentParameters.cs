@@ -4,7 +4,7 @@ namespace AMLabSlicer.ViewModel;
 
 public partial class PrepareWorkspaceViewModel
 {
-    private static bool AgentCanEdit(string key) => key is "atom.layer_height_ratio" or "layer_height";
+    private static bool AgentCanEdit(string key) => key is "atom.layer_height" or "layer_height";
 
     internal SliceParameterSnapshot? ReadAgentSliceParameters()
     {

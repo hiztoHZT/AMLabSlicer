@@ -35,6 +35,12 @@ public partial class PreferencesViewModel : ObservableObject
     [ObservableProperty] private string _fontFamilyName = "Microsoft YaHei";
     [ObservableProperty] private double _fontSize = 12;
     [ObservableProperty] private bool _enableSSAO = false;
+    private int _pendingDepositOpacity = UserPreferences.DefaultPendingDepositOpacity;
+    public int PendingDepositOpacity
+    {
+        get => _pendingDepositOpacity;
+        set => SetProperty(ref _pendingDepositOpacity, Math.Clamp(value, 0, 100));
+    }
     [ObservableProperty] private bool _showCoordinateSystem = true;
     [ObservableProperty] private bool _showViewCube = true;
     private double _viewCubeSize = 100;
@@ -106,6 +112,7 @@ public partial class PreferencesViewModel : ObservableObject
         ShowBuildVolumeSides = ShowBuildVolumeSides,
         SelectionOutlineThickness = SelectionOutlineThickness,
         EnableSSAO = EnableSSAO,
+        PendingDepositOpacity = PendingDepositOpacity,
         ShowCoordinateSystem = ShowCoordinateSystem,
         ShowViewCube = ShowViewCube,
         ViewCubeSize = ViewCubeSize,
@@ -143,6 +150,7 @@ public partial class PreferencesViewModel : ObservableObject
         ShowBuildVolumeSides = settings.ShowBuildVolumeSides;
         SelectionOutlineThickness = settings.SelectionOutlineThickness;
         EnableSSAO = settings.EnableSSAO;
+        PendingDepositOpacity = settings.PendingDepositOpacity;
         ShowCoordinateSystem = settings.ShowCoordinateSystem;
         ShowViewCube = settings.ShowViewCube;
         ViewCubeSize = settings.ViewCubeSize;

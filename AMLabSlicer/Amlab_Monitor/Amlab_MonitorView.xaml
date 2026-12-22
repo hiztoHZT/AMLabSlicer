@@ -21,7 +21,8 @@
                         <DockPanel>
                             <Border DockPanel.Dock="Left" Width="2" Height="12" Margin="0,0,6,0"
                                     VerticalAlignment="Center" Background="{DynamicResource AccentBrush}"/>
-                            <ContentPresenter VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </DockPanel>
                     </ControlTemplate>
                 </Setter.Value>
@@ -37,8 +38,12 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
         </Style>
-        <!-- Lucide paintbrush, image, video, square and focus, ISC. See docs/third-party/lucide. -->
-        <Geometry x:Key="Amlab_MonitorOverlayIcon">M14.622 17.897l-10.68-2.913 M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15</Geometry>
+        <!-- Lucide pencil, image, video, square and focus, ISC. See docs/third-party/lucide. -->
+        <Geometry x:Key="Amlab_MonitorOverlayIcon">M21.174 6.812a1 1 0 0 0-3.986-3.986L3.842 16.174a2 2 0 0 0-.5.878l-1.321 4.714a.5.5 0 0 0 .617.617l4.714-1.321a2 2 0 0 0 .878-.5Z M15 5l4 4</Geometry>
+        <GeometryGroup x:Key="Amlab_MonitorSettingsIcon">
+            <EllipseGeometry Center="12,12" RadiusX="3" RadiusY="3"/>
+            <PathGeometry Figures="M10 3h4l.6 2.6 1.9 1.1 2.6-.7 2 3.5-1.9 1.9v2.2l1.9 1.9-2 3.5-2.6-.7-1.9 1.1L14 22h-4l-.6-2.6-1.9-1.1-2.6.7-2-3.5 1.9-1.9v-2.2L2.9 9.5l2-3.5 2.6.7 1.9-1.1Z"/>
+        </GeometryGroup>
         <GeometryGroup x:Key="Amlab_MonitorOpenImageIcon">
             <RectangleGeometry Rect="3,3,18,18" RadiusX="2" RadiusY="2"/>
             <EllipseGeometry Center="9,9" RadiusX="2" RadiusY="2"/>
@@ -166,13 +171,22 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <ContentControl Content="{loc:Text Key='摄像头'}" Style="{StaticResource Amlab_MonitorCardTitleStyle}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{StaticResource Amlab_MonitorSettingsIcon}" Margin="0,2,8,2"
+                                    Command="{Binding DataContext.OpenAmlab_MonitorSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    ToolTip="{loc:Text Key='缺陷检测配置'}" AutomationProperties.Name="{loc:Text Key='缺陷检测配置'}"
+                                    Style="{StaticResource Amlab_MonitorIconButtonStyle}"/>
+                            <ContentControl Content="{loc:Text Key='摄像头'}" Style="{StaticResource Amlab_MonitorCardTitleStyle}"/>
+                        </StackPanel>
                         <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <ToggleButton x:Name="Amlab_MonitorOverlayToggle" IsChecked="{Binding Amlab_MonitorShowOverlay, Mode=TwoWay}"
                                           Content="{StaticResource Amlab_MonitorOverlayIcon}"
                                           ToolTip="{loc:LocalizedBinding Amlab_MonitorOverlayLabel}"
                                           AutomationProperties.Name="{loc:LocalizedBinding Amlab_MonitorOverlayLabel}"
                                           Style="{StaticResource Amlab_MonitorOverlayToggleStyle}"/>
+                            <Button Content="{StaticResource Amlab_MonitorSettingsIcon}" Command="{Binding OpenCameraConnectionCommand}"
+                                    ToolTip="{loc:Text Key='摄像头连接'}" AutomationProperties.Name="{loc:Text Key='摄像头连接'}"
+                                    Style="{StaticResource Amlab_MonitorIconButtonStyle}"/>
                             <Button Content="{StaticResource Amlab_MonitorOpenImageIcon}" Command="{Binding Amlab_MonitorDetectImageCommand}"
                                     ToolTip="{loc:Text Key='打开检测图像'}" AutomationProperties.Name="{loc:Text Key='打开检测图像'}"
                                     Style="{StaticResource Amlab_MonitorIconButtonStyle}"/>
@@ -235,20 +249,51 @@
                                 Background="{DynamicResource OverlayPanelBrush}" CornerRadius="{StaticResource UiCornerRadius}">
                             <TextBlock x:Name="Amlab_MonitorZoomReadout" Foreground="{DynamicResource PrimaryTextBrush}"/>
                         </Border>
+                        <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="8" Padding="6,4"
+                                Background="{DynamicResource SurfaceElevatedBrush}" CornerRadius="{StaticResource UiCornerRadius}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Amlab_MonitorError}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding Amlab_MonitorError}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"/>
+                        </Border>
                         <DockPanel HorizontalAlignment="Right" Margin="0,4,4,4" IsEnabled="{Binding Amlab_MonitorHasFrame}">
-                            <Button DockPanel.Dock="Bottom" Width="{DynamicResource UiInputHeight}" Margin="0,4,0,0" Padding="0"
-                                    Style="{StaticResource SecondaryActionButtonStyle}" Click="ResetZoom_Click"
-                                    AutomationProperties.Name="{loc:Text Key='重置缩放'}" ToolTip="{loc:Text Key='重置缩放'}">
-                                <!-- Lucide rotate-ccw, ISC. See docs/third-party/lucide. -->
-                                <Viewbox Width="16" Height="16">
-                                    <Canvas Width="24" Height="24">
-                                        <Path Data="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5"
-                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                              StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                    </Canvas>
-                                </Viewbox>
-                            </Button>
-                            <Slider x:Name="Amlab_MonitorZoomSlider" Orientation="Vertical" HorizontalAlignment="Center"
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+                                <Border VerticalAlignment="Bottom" Margin="0,0,4,0" Padding="6,2" IsHitTestVisible="False"
+                                        Background="{DynamicResource OverlayPanelBrush}" CornerRadius="{StaticResource UiCornerRadius}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Amlab_MonitorCameraFps}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal" TextElement.Foreground="{DynamicResource PrimaryTextBrush}">
+                                        <TextBlock Text="{loc:Text Key='检测 FPS'}" Margin="0,0,4,0"/>
+                                        <TextBlock Text="{Binding Amlab_MonitorCameraFps, StringFormat=F1}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button Width="{DynamicResource UiInputHeight}" Padding="0"
+                                        Style="{StaticResource SecondaryActionButtonStyle}" Click="ResetZoom_Click"
+                                        AutomationProperties.Name="{loc:Text Key='重置缩放'}" ToolTip="{loc:Text Key='重置缩放'}">
+                                    <!-- Lucide rotate-ccw, ISC. See docs/third-party/lucide. -->
+                                    <Viewbox Width="16" Height="16">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5"
+                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                  StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
+                            </StackPanel>
+                            <Slider x:Name="Amlab_MonitorZoomSlider" Orientation="Vertical" HorizontalAlignment="Right"
                                     Minimum="1" Maximum="5" Value="1" SmallChange="0.1" LargeChange="0.5"
                                     IsMoveToPointEnabled="True" ValueChanged="ZoomSlider_ValueChanged" Style="{StaticResource Amlab_MonitorZoomSliderStyle}"
                                     AutomationProperties.Name="{loc:Text Key='画面缩放'}" ToolTip="{loc:Text Key='画面缩放'}"/>
@@ -271,26 +316,29 @@
                 </Grid.ColumnDefinitions>
                 <Border x:Name="Amlab_MonitorDetectionCard" Style="{StaticResource Amlab_MonitorCardStyle}">
                     <DockPanel>
-                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                            <ContentControl Content="{loc:Text Key='缺陷检测'}" VerticalAlignment="Center"
-                                            Style="{StaticResource Amlab_MonitorCardTitleStyle}"/>
-                            <Button Content="{loc:Text Key='连接视觉服务'}" Command="{Binding Amlab_MonitorConnectCommand}"
-                                    Style="{StaticResource SecondaryActionButtonStyle}" Margin="8,0,0,0"/>
-                        </WrapPanel>
-
                         <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0" MinHeight="{DynamicResource UiInputHeight}"
-                                   Text="{Binding Amlab_MonitorStatus}" Style="{StaticResource Amlab_MonitorStatusTextStyle}"/>
+                                   Text="{Binding Amlab_MonitorStatus}" ToolTip="{Binding Amlab_MonitorStatus}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Style="{StaticResource Amlab_MonitorStatusTextStyle}"/>
                         <ScrollViewer x:Name="Amlab_MonitorDetectionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel>
+                                <WrapPanel Margin="0,0,0,4">
+                                    <ContentControl Content="{loc:Text Key='缺陷检测'}" Margin="0,0,8,0"
+                                                    Style="{StaticResource Amlab_MonitorCardTitleStyle}"/>
+                                    <Button Command="{Binding Amlab_MonitorConnectCommand}" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{loc:Text Key='连接视觉服务'}"
+                                            Style="{StaticResource SecondaryActionButtonStyle}">
+                                        <TextBlock Text="{loc:Text Key='连接视觉服务'}" TextWrapping="Wrap"/>
+                                    </Button>
+                                </WrapPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MaxWidth="108"/>
+                                        <ColumnDefinition Width="2*"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
-                                        <RowDefinition MinHeight="{DynamicResource UiParameterRowHeight}" Height="Auto"/>
                                         <RowDefinition MinHeight="{DynamicResource UiParameterRowHeight}" Height="Auto"/>
                                         <RowDefinition MinHeight="{DynamicResource UiParameterRowHeight}" Height="Auto"/>
                                         <RowDefinition MinHeight="{DynamicResource UiParameterRowHeight}" Height="Auto"/>
@@ -311,18 +359,41 @@
                                             ToolTip="{loc:Text Key='添加权重…'}" AutomationProperties.Name="{loc:Text Key='添加权重…'}"
                                             Style="{StaticResource SecondaryActionButtonStyle}"/>
                                     <TextBlock Grid.Row="2" Text="{loc:Text Key='置信度阈值'}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
-                                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Width="80" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" MaxWidth="80" VerticalAlignment="Center"
                                              Text="{Binding Amlab_MonitorConfidence, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="{loc:Text Key='置信度阈值'}"/>
                                     <TextBlock Grid.Row="3" Text="{loc:Text Key='IoU 阈值'}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
-                                    <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Width="80" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" MaxWidth="80" VerticalAlignment="Center"
                                              Text="{Binding Amlab_MonitorIou, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="{loc:Text Key='IoU 阈值'}"/>
-                                    <TextBlock Grid.Row="4" Text="{loc:Text Key='摄像头快照地址'}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
-                                    <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center"
-                                             Text="{Binding Amlab_MonitorSnapshotUrl, UpdateSourceTrigger=PropertyChanged}"
-                                             AutomationProperties.Name="{loc:Text Key='摄像头快照地址'}"/>
                                 </Grid>
+                                <ContentControl Content="{loc:Text Key='打印决策'}" Margin="0,4,0,0"
+                                                Style="{StaticResource Amlab_MonitorCardTitleStyle}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{StaticResource Amlab_MonitorSettingsIcon}" Margin="4,0,0,0"
+                                            Command="{Binding OpenPrintDecisionSettingsCommand}"
+                                            ToolTip="{loc:Text Key='打印决策设置'}" AutomationProperties.Name="{loc:Text Key='打印决策设置'}"
+                                            Style="{StaticResource Amlab_MonitorIconButtonStyle}"/>
+                                    <ComboBox ItemsSource="{Binding PrintDecisionProfiles}" SelectedItem="{Binding SelectedPrintDecisionProfile}"
+                                              AutomationProperties.Name="{loc:Text Key='打印决策配置'}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding Name}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Name}" Value="">
+                                                                    <Setter Property="Text" Value="{loc:Text Key='不启用打印决策'}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </DockPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
@@ -590,7 +661,7 @@
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Amlab_MonitorStatusTextStyle}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Amlab_MonitorConsoleLog}" Value="">
+                                        <DataTrigger Binding="{Binding Amlab_MonitorConsoleLines.Count}" Value="0">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -599,7 +670,30 @@
                         </TextBlock>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                       ScrollChanged="Amlab_MonitorConsole_ScrollChanged">
-                            <TextBlock Text="{Binding Amlab_MonitorConsoleLog}" TextWrapping="Wrap"/>
+                            <ItemsControl ItemsSource="{Binding Amlab_MonitorConsoleLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,2">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="User">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Warning">
+                                                            <Setter Property="Foreground" Value="{DynamicResource StopActionBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Automatic">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ConsoleAutomaticBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </ScrollViewer>
                     </Grid>
                 </Border>

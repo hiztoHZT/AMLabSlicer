@@ -1,5 +1,6 @@
 using System.Globalization;
 using AMLabSlicer.Core.Printers;
+using AMLabSlicer.Core.Toolpaths;
 using AMLabSlicer.Grpc;
 namespace AMLabSlicer.Engine.Atom;
 
@@ -8,7 +9,7 @@ namespace AMLabSlicer.Engine.Atom;
 // Physical down-Z is reflected on input and converted back to bed actuator Z on output.
 public static class FiveAxisPlanner
 {
-    public sealed record Pose(bool Deposit, double X, double Y, double Z, double A, double B, double MaterialDistance);
+    public sealed record Pose(bool Deposit, double X, double Y, double Z, double A, double B, double MaterialDistance, int Layer = -1);
     // Derivatives per mm of deposited path, not axis speed limits or a time schedule.
     public static object Analyze(IReadOnlyList<Pose> poses)
     {
@@ -36,8 +37,13 @@ public static class FiveAxisPlanner
     }
 
     public static List<List<Pose>> PlanSections(List<FixedPosePostprocessor.Point> points, PrinterConfiguration printer,
-        IReadOnlyDictionary<string,string> values)
+        IReadOnlyDictionary<string,string> values, CancellationToken cancellationToken = default) =>
+        PlanSections(points, printer, values, out _, cancellationToken);
+
+    internal static List<List<Pose>> PlanSections(List<FixedPosePostprocessor.Point> points, PrinterConfiguration printer,
+        IReadOnlyDictionary<string,string> values, out bool optimized, CancellationToken cancellationToken)
     {
+        optimized = false;
         if (!printer.IsMultiAxis) throw new ArgumentException("五轴位姿规划需要多轴打印机。");
         if (points.Count<2 || points[0].Deposit) throw new ArgumentException("路径需要空移起点。");
         double N(ParameterValue p) => p.ValueCase switch {
@@ -64,6 +70,18 @@ public static class FiveAxisPlanner
         double K(string key,double fallback)=>printer.KinematicsParameters.TryGetValue(key,out var parameter)?N(parameter):fallback;
         double[] tolerances=[K("position_tolerance",0.01),K("orientation_tolerance",0.1),K("maximum_segment_length",1),K("maximum_angular_step",1)];
         var firstLayer=double.Parse(values["atom.first_layer_height"],CultureInfo.InvariantCulture);
+        double smoothing = double.Parse(values.GetValueOrDefault("atom.rotary_smoothing_tolerance", "0"),
+            CultureInfo.InvariantCulture);
+        double RotaryRate(string name)
+        {
+            var axis = printer.Axes.Single(a => a.Parameters["axis_name"].StringValue == name);
+            if (!axis.Parameters.TryGetValue("maximum_velocity", out var speed)) return 0;
+            double degreesPerSecond = N(speed);
+            return double.IsFinite(degreesPerSecond) && degreesPerSecond > 0
+                ? degreesPerSecond / double.Parse(values.GetValueOrDefault("atom.print_speed", "10"),
+                    CultureInfo.InvariantCulture)
+                : 0;
+        }
         var planningBounds = (double[])bounds.Clone();
         // Expand only B for the geometric solve. Fit equivalent whole turns to
         // physical limits after interpolation, without changing the workpiece task.
@@ -75,18 +93,43 @@ public static class FiveAxisPlanner
         }
         try
         {
+            double[] poses;
+            int[] sourceIndices;
+            List<List<Pose>> original;
             try
             {
-                var poses = NativePosePlanner.Refine(packed, planningBounds, firstLayer, tolerances);
-                return FitBSections(poses, bounds[8], bounds[9]);
+                poses = NativePosePlanner.Refine(packed, planningBounds, firstLayer, tolerances, out sourceIndices);
+                original = FitBSections(poses, sourceIndices, points, bounds[8], bounds[9]);
             }
             catch (ArgumentException) when (planningBounds[8] != bounds[8] || planningBounds[9] != bounds[9])
             {
                 // Preserve a bounded branch that may be feasible even when the
                 // unwrapped branch exceeds a different axis limit.
-                var poses = NativePosePlanner.Refine(packed, bounds, firstLayer, tolerances);
-                return FitBSections(poses, bounds[8], bounds[9]);
+                poses = NativePosePlanner.Refine(packed, bounds, firstLayer, tolerances, out sourceIndices);
+                planningBounds = bounds;
+                original = FitBSections(poses, sourceIndices, points, bounds[8], bounds[9]);
             }
+            var adjusted = smoothing > 0
+                ? RotaryPoseSmoothing.Optimize(poses, planningBounds, tolerances, smoothing,
+                    RotaryRate("A"), RotaryRate("B"), cancellationToken)
+                : poses;
+            if (!ReferenceEquals(poses, adjusted))
+            {
+                try
+                {
+                    var candidate = FitBSections(adjusted, sourceIndices, points, bounds[8], bounds[9]);
+                    if (candidate.Count <= original.Count)
+                    {
+                        optimized = true;
+                        return candidate;
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    // The smoothed branch can still fail to fit the physical B interval.
+                }
+            }
+            return original;
         }
         catch(ArgumentException ex) {
             var directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AMLabSlicer","diagnostics","kinematics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N"));
@@ -103,13 +146,13 @@ public static class FiveAxisPlanner
         }
     }
 
-    public static string SerializePreview(List<List<Pose>> sections, string printerId)
+    public static string SerializePreview(List<List<Pose>> sections, string printerId, GCodeFileInfo? fileInfo = null)
     {
         bool requiresRewind = sections.Count > 1;
         const string convention = "A about Y raises +X; B clockwise from above; Z actuator lowers bed; coincident pivots at surface centre";
         object payload = requiresRewind
             ? new {
-                schema = "amlab.xyzab.segmented-pose-preview.v2", printerId, convention,
+                schema = "amlab.xyzab.segmented-pose-preview.v2", printerId, convention, fileInfo,
                 executable = false, requiresRewind,
                 rewinds = sections.Zip(sections.Skip(1), (before, after) => new {
                     from = before[^1], to = after[0], deltaB = after[0].B - before[^1].B,
@@ -118,17 +161,18 @@ public static class FiveAxisPlanner
                 sections = sections.Select(poses => new { diagnostics = Analyze(poses), poses })
             }
             : new {
-                schema = "amlab.xyzab.pose-preview.v1", printerId, convention,
+                schema = "amlab.xyzab.pose-preview.v1", printerId, convention, fileInfo,
                 validation = "Axis limits and conservative joint-linear interpolation bounds checked. Offline preview.",
                 diagnostics = Analyze(sections[0]), poses = sections[0]
             };
         return System.Text.Json.JsonSerializer.Serialize(payload);
     }
 
-    private static List<List<Pose>> FitBSections(double[] poses, double minimumB, double maximumB)
+    private static List<List<Pose>> FitBSections(double[] poses, int[] sourceIndices,
+        IReadOnlyList<FixedPosePostprocessor.Point> points, double minimumB, double maximumB)
     {
         if (maximumB - minimumB == 360)
-            poses = InsertFullTurnBoundaryPoints(poses, minimumB);
+            (poses, sourceIndices) = InsertFullTurnBoundaryPoints(poses, sourceIndices, minimumB);
         var sections = new List<List<Pose>>();
         int count = poses.Length / 7;
         int start = 0;
@@ -161,7 +205,7 @@ public static class FiveAxisPlanner
                     throw new ArgumentException($"第 {i} 个细分点超出 B 轴行程。");
                 bool deposit = i > start && poses[j + 6] == 1;
                 section.Add(new Pose(deposit, poses[j], poses[j + 1], poses[j + 2], poses[j + 3], b,
-                    deposit ? poses[j + 5] : 0));
+                    deposit ? poses[j + 5] : 0, points[sourceIndices[i]].Layer));
             }
 
             sections.Add(section);
@@ -174,9 +218,10 @@ public static class FiveAxisPlanner
         return sections;
     }
 
-    private static double[] InsertFullTurnBoundaryPoints(double[] poses, double minimumB)
+    private static (double[], int[]) InsertFullTurnBoundaryPoints(double[] poses, int[] sourceIndices, double minimumB)
     {
         var result = new List<double>(poses.Length);
+        var sources = new List<int>(sourceIndices.Length) { sourceIndices[0] };
         result.AddRange(poses.AsSpan(0, 7));
         for (int i = 7; i < poses.Length; i += 7)
         {
@@ -194,16 +239,18 @@ public static class FiveAxisPlanner
                 double fraction = (boundary - b0) / (b1 - b0);
                 for (int axis = 0; axis < 4; axis++)
                     result.Add(poses[previous + axis] + fraction * (poses[i + axis] - poses[previous + axis]));
+                sources.Add(sourceIndices[i / 7]);
                 result.Add(boundary);
                 double partialDistance = fraction * distance;
                 result.Add(partialDistance);
                 result.Add(poses[i + 6]);
                 distance -= partialDistance;
             }
+            sources.Add(sourceIndices[i / 7]);
             result.AddRange(poses.AsSpan(i, 5));
             result.Add(distance);
             result.Add(poses[i + 6]);
         }
-        return result.ToArray();
+        return (result.ToArray(), sources.ToArray());
     }
 }

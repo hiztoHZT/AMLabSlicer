@@ -46,6 +46,7 @@ public partial class Amlab_MonitorViewModel : ObservableObject
         var settings = MoonrakerConnectionSettings.Load();
         _moonrakerAddress = settings.Address;
         _deviceRefreshSeconds = settings.RefreshSeconds.ToString(CultureInfo.CurrentCulture);
+        LoadPrintDecisionProfiles();
     }
 
     internal Amlab_MonitorViewModel(Yolo11EngineProcess engine) : this() => _engine = engine;
@@ -69,8 +70,8 @@ public partial class Amlab_MonitorViewModel : ObservableObject
 
     [ObservableProperty] private string _amlab_MonitorConfidence = "";
     [ObservableProperty] private string _amlab_MonitorIou = "";
-    [ObservableProperty] private string _amlab_MonitorSnapshotUrl = "";
     [ObservableProperty] private string _amlab_MonitorStatus = "";
+    [ObservableProperty] private string _amlab_MonitorError = "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(Amlab_MonitorConnectCommand), nameof(Amlab_MonitorDetectImageCommand),
@@ -114,6 +115,7 @@ public partial class Amlab_MonitorViewModel : ObservableObject
         _refreshCatalogAfterOperation = false;
         var preferredId = _preferredModelId;
         var recheck = false;
+        Amlab_MonitorError = "";
         Amlab_MonitorStatus = Text("正在连接视觉服务…");
         try
         {
@@ -227,12 +229,11 @@ public partial class Amlab_MonitorViewModel : ObservableObject
 
     private void ShowFailure(Exception error)
     {
-        Amlab_MonitorStatus = error switch
+        Amlab_MonitorError = Amlab_MonitorStatus = error switch
         {
             RpcException { StatusCode: StatusCode.Unavailable or StatusCode.DeadlineExceeded }
                 => Text("视觉服务暂不可用，请点击“连接视觉服务”重试"),
             RpcException rpc => rpc.Status.Detail,
-            OperationCanceledException => Text("读取摄像头快照超时"),
             _ => error.Message
         };
     }

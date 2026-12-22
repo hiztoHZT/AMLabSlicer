@@ -1,6 +1,21 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:AMLabSlicer.Controls"
+                    xmlns:svg="clr-namespace:SharpVectors.Converters;assembly=SharpVectors.Converters.Wpf"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <ControlTemplate x:Key="AMLabWordmarkTemplate" TargetType="ContentControl">
+        <Rectangle Fill="{DynamicResource PrimaryTextBrush}">
+            <Rectangle.OpacityMask>
+                <ImageBrush Stretch="Uniform"
+                            ImageSource="{svg:SvgImage Source='pack://application:,,,/AMLabSlicer.UI;component/Assets/Images/Wordmarks/amlab_logo_100k.svg'}"/>
+            </Rectangle.OpacityMask>
+        </Rectangle>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AMLabWordmarkLightTemplate" TargetType="ContentControl">
+        <Image Stretch="Uniform"
+               Source="{svg:SvgImage Source='pack://application:,,,/AMLabSlicer.UI;component/Assets/Images/Wordmarks/amlab_logo_rgb.svg'}"/>
+    </ControlTemplate>
 
     <FontFamily x:Key="UiFontFamily">Microsoft YaHei</FontFamily>
     <sys:Double x:Key="UiFontSize">12</sys:Double>
@@ -47,6 +62,18 @@
     <SolidColorBrush x:Key="ViewportBackgroundBrush" Color="#333333" />
     <Color x:Key="BuildGridMinorColor">#4D4D4D</Color>
     <Color x:Key="BuildGridMajorColor">#666666</Color>
+    <Color x:Key="PreviewViewportColor">#191D20</Color>
+    <SolidColorBrush x:Key="PreviewRulerTickBrush" Color="#707070"/>
+    <SolidColorBrush x:Key="PreviewRulerCurrentBrush" Color="#61ACFF"/>
+    <Color x:Key="PreviewHoverColor">#83BEFF</Color>
+    <sys:Double x:Key="UiPreviewRulerBreadth">34</sys:Double>
+    <Thickness x:Key="UiViewCubeMargin">20,0,0,20</Thickness>
+    <Color x:Key="PreviewDepositColor">#64E5C5</Color>
+    <Color x:Key="PreviewTravelColor">#8592A3</Color>
+    <Color x:Key="PreviewTravelMutedColor">#455162</Color>
+    <Color x:Key="PreviewRewindColor">#F19B39</Color>
+    <Color x:Key="PreviewRewindMutedColor">#715633</Color>
+    <Color x:Key="PreviewPoseColor">#D3FFF4</Color>
     <SolidColorBrush x:Key="ViewCubeTextBrush" Color="#C1C7D0"/>
     <SolidColorBrush x:Key="ViewCubeStrokeBrush" Color="#A6AFBD"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#1E1E1E" />
@@ -456,6 +483,68 @@
     <!-- ════════════════════════════════════════════ -->
     <!--          全局暗色 Slider 样式                -->
     <!-- ════════════════════════════════════════════ -->
+    <Style x:Key="PreviewRulerHitArea" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PreviewRulerSlider" TargetType="controls:PreviewRulerSlider">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="TickFrequency" Value="1"/>
+        <Setter Property="IsSnapToTickEnabled" Value="True"/>
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="SmallChange" Value="1"/>
+        <Setter Property="LargeChange" Value="10"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:PreviewRulerSlider">
+                    <Grid>
+                        <Border x:Name="RulerFrame" Background="Transparent"
+                                BorderThickness="1" BorderBrush="Transparent" CornerRadius="{StaticResource UiCornerRadius}"/>
+                        <controls:PreviewRuler Value="{TemplateBinding Value}" Minimum="{TemplateBinding Minimum}"
+                                               Maximum="{TemplateBinding Maximum}" Orientation="{TemplateBinding Orientation}"
+                                               TickBrush="{DynamicResource PreviewRulerTickBrush}"
+                                               CurrentBrush="{DynamicResource PreviewRulerCurrentBrush}"
+                                               HoverValue="{TemplateBinding HoverValue}"
+                                               IsHitTestVisible="False"/>
+                        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource PreviewRulerHitArea}" Command="Slider.DecreaseLarge"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource PreviewRulerHitArea}" Command="Slider.IncreaseLarge"/>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="SelectionThumb" Width="8">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Vertical">
+                            <Setter TargetName="SelectionThumb" Property="Width" Value="Auto"/>
+                            <Setter TargetName="SelectionThumb" Property="Height" Value="8"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="RulerFrame" Property="BorderBrush" Value="{DynamicResource PreviewRulerTickBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.6"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="Slider">
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
@@ -571,6 +660,8 @@
         </Setter>
     </Style>
 
+    <Geometry x:Key="VisibilityEyeIconGeometry">M2,12 C6,1 18,1 22,12 C18,23 6,23 2,12 M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12</Geometry>
+    <Geometry x:Key="VisibilityEyeOffIconGeometry">M2,2 L22,22 M9,5 C14,2 19,5 22,12 L19,16 M6,6 C4,8 3,10 2,12 C6,21 13,23 18,18 M10,10 A3,3 0 0 0 14,14</Geometry>
     <Geometry x:Key="PanelRightIconGeometry">M3 6 A2 2 0 0 1 5 4 H19 A2 2 0 0 1 21 6 V18 A2 2 0 0 1 19 20 H5 A2 2 0 0 1 3 18 Z M15 4 V20</Geometry>
     <Geometry x:Key="PanelLeftIconGeometry">M3 6 A2 2 0 0 1 5 4 H19 A2 2 0 0 1 21 6 V18 A2 2 0 0 1 19 20 H5 A2 2 0 0 1 3 18 Z M9 4 V20</Geometry>
 
@@ -866,6 +957,7 @@
     <SolidColorBrush x:Key="ObjectLockedBrush" Color="#E69A42"/>
     <SolidColorBrush x:Key="WarningBrush" Color="#E0A642"/>
     <SolidColorBrush x:Key="StopActionBrush" Color="#F05A64"/>
+    <SolidColorBrush x:Key="ConsoleAutomaticBrush" Color="#C69BFF"/>
     <Style x:Key="ThemedWindowStyle" TargetType="Window">
         <Setter Property="WindowStyle" Value="None"/>
         <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>

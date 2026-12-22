@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using AMLabSlicer.Core.Parameters;
 using AMLabSlicer.Grpc;
 namespace AMLabSlicer.Engine.Atom;
 
 public static class FixedPosePostprocessor
 {
-    public sealed record Point(bool Deposit, Vector3 Position, Vector3 Normal);
+    public sealed record Point(bool Deposit, Vector3 Position, Vector3 Normal, int Layer = -1);
     public static List<Point> Read(string text, Vector3 translation)
     {
         var lines = text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -15,13 +16,16 @@ public static class FixedPosePostprocessor
         foreach (var line in lines.Skip(1))
         {
             var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (fields.Length != 7 || fields[0] is not ("T" or "D")) throw new InvalidDataException("完整路径格式无效。");
-            var n = fields.Skip(1).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            if (fields.Length is not (7 or 8) || fields[0] is not ("T" or "D")) throw new InvalidDataException("完整路径格式无效。");
+            int layer = -1;
+            if (fields.Length == 8 && (!int.TryParse(fields[7], NumberStyles.None, CultureInfo.InvariantCulture, out layer) || layer < 0))
+                throw new InvalidDataException("完整路径层号无效。");
+            var n = fields.Skip(1).Take(6).Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
             if (n.Any(x => !double.IsFinite(x))) throw new InvalidDataException("路径存在非有限值。");
             var position = new Vector3((float)n[0], (float)n[1], (float)n[2]) + translation;
             var normal = new Vector3((float)n[3], (float)n[4], (float)n[5]);
             if (!float.IsFinite(position.X+position.Y+position.Z+normal.X+normal.Y+normal.Z)) throw new InvalidDataException("路径数值溢出。");
-            points.Add(new(fields[0] == "D", position, normal));
+            points.Add(new(fields[0] == "D", position, normal, layer));
         }
         if (points[0].Deposit || !points.Any(p => p.Deposit)) throw new InvalidDataException("路径起点必须为空移且至少包含沉积段。");
         return points;
@@ -57,11 +61,9 @@ public static class FixedPosePostprocessor
         if (startCode.Contains('{') || startCode.Contains('}') || endCode.Contains('{') || endCode.Contains('}'))
             throw new ArgumentException("起止代码包含尚未支持的模板占位符，请使用目标机器已核对的宏调用。");
         var filament=N(printer.Extruders[printer.ActiveExtruder].Parameters["material_diameter"]);
-        var height=V("atom.nozzle_diameter")*V("atom.layer_height_ratio");
-        var width=2*height; // Preserve upstream Machine::toolpathToGCode3Axis extrusion cross section.
-        if(!double.IsFinite(filament) || filament<=0) throw new ArgumentException("耗材直径无效。");
+        var extrusion=AtomProcessParameters.Plan(values,filament);
         var minZ=points.Min(p=>p.Position.Z);
-        var shift=V("atom.first_layer_height")-minZ;
+        var shift=extrusion.Initial.Height-minZ;
         var actual=points.Select(p=>p with { Position=p.Position+new Vector3(0,0,(float)shift) }).ToList();
         void Bounds(Vector3 p) {
             foreach(var (name,value) in new[]{("X",(double)p.X),("Y",(double)p.Y),("Z",(double)p.Z)})
@@ -77,6 +79,9 @@ public static class FixedPosePostprocessor
         var g=new StringBuilder();
         void L(FormattableString line)=>g.AppendLine(line.ToString(CultureInfo.InvariantCulture));
         g.AppendLine("; AMLabSlicer Atom fixed-pose coupon; horizontal bed and fixed A/B required during deposition");
+        g.AppendLine(extrusion.Normal.Comments);
+        L($";filament_diameter = {filament:G}");
+        bool initialProfile=false;
         g.AppendLine("; Configured start/end scripts may home, level and move rotary axes; review before execution");
         g.AppendLine("G21\nG90\nM82\nG92 E0\nM107");
         L($"M140 S{V("atom.bed_temperature"):F0}"); L($"M190 S{V("atom.bed_temperature"):F0}");
@@ -89,17 +94,25 @@ public static class FixedPosePostprocessor
         var zSpeed=Math.Min(5,axes["Z"].Speed);
         L($"G0 Z{clearance:F5} F{zSpeed*60:F0}");
         L($"G0 X{actual[0].Position.X:F5} Y{actual[0].Position.Y:F5} F{Math.Min(V("atom.travel_speed"),Math.Min(axes["X"].Speed,axes["Y"].Speed))*60:F0}");
+        if (actual[0].Layer >= 0) L($";LAYER:{actual[0].Layer}");
         L($"G0 Z{actual[0].Position.Z:F5} F{zSpeed*60:F0}");
         bool retracted=false; bool fanOn=false;
         for(int i=1;i<actual.Count;i++) {
-            var p=actual[i];var delta=p.Position-actual[i-1].Position;var length=delta.Length();if(length<1e-7)continue;
+            var p=actual[i];
+            if (p.Layer >= 0 && p.Layer != actual[i-1].Layer) L($";LAYER:{p.Layer}");
+            var delta=p.Position-actual[i-1].Position;var length=delta.Length();if(length<1e-7)continue;
             var speed=V(p.Deposit?"atom.print_speed":"atom.travel_speed");
             foreach(var (name,component) in new[]{("X",delta.X),("Y",delta.Y),("Z",delta.Z)}) if(Math.Abs(component)>1e-8) speed=Math.Min(speed,axes[name].Speed*length/Math.Abs(component));
             if(!p.Deposit && !retracted && V("atom.retraction_length")>0) {L($"G1 E{-V("atom.retraction_length"):F5} F{V("atom.retraction_speed")*60:F0}");retracted=true;}
             if(p.Deposit && retracted) {L($"G1 E{V("atom.retraction_length"):F5} F{V("atom.retraction_speed")*60:F0}");retracted=false;}
             var enableFan=p.Position.Z>=V("atom.fan_start_height") && V("atom.fan_percent")>0;
             if(enableFan!=fanOn) {L($"M106 S{(enableFan?Math.Round(V("atom.fan_percent")*255/100):0):F0}");fanOn=enableFan;}
-            var e=p.Deposit?length*width*height/(Math.PI*filament*filament/4)*V("atom.flow_ratio"):0;
+            bool first=extrusion.IsInitial(p.Layer,p.Position.Z);
+            if(p.Deposit && first!=initialProfile) {
+                g.AppendLine((first?extrusion.Initial:extrusion.Normal).Comments);
+                initialProfile=first;
+            }
+            var e=p.Deposit?extrusion.Filament(length,first):0;
             L($"G1 X{p.Position.X:F5} Y{p.Position.Y:F5} Z{p.Position.Z:F5} E{e:F6} F{speed*60:F1}");
         }
         L($"G0 Z{clearance:F5} F{zSpeed*60:F0}");g.AppendLine("M400\nG90\nM82\nG92 E0");

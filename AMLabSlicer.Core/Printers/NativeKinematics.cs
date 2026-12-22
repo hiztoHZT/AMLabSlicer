@@ -13,6 +13,7 @@ internal static class NativeKinematics
  [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] internal static extern int amlab_analyze(double[] poses,double[] deposit,int count,[Out] double[] result);
  [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] internal static extern int amlab_segment_bounds(double[] q0,double[] q1,[Out] double[] bounds);
  [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] internal static extern int amlab_refine(double[] points,int count,double[] limits,double firstLayer,double[] opts,int capacity,[Out] double[]? output,out int outputCount,out int point,out int axis);
+ [DllImport(Library, CallingConvention=CallingConvention.Cdecl)] internal static extern int amlab_refine_indexed(double[] points,int count,double[] limits,double firstLayer,double[] opts,int capacity,[Out] double[]? output,out int outputCount,out int point,out int axis,[Out] int[] sourceIndices);
  static NativeKinematics(){if(amlab_kinematics_version()!=3)throw new InvalidOperationException("Unsupported kinematics ABI.");}
  [DllImport(Library, CallingConvention=CallingConvention.Cdecl)]
  internal static extern int amlab_refinement_failure([Out] double[] output);

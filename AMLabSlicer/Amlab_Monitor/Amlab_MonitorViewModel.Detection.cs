@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using AMLabSlicer.Amlab_Monitor.Grpc;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 
@@ -18,6 +21,8 @@ public partial class Amlab_MonitorViewModel
     private CancellationTokenSource? _optionUpdate;
     private bool _cameraRecheck;
     private bool _settingOptions;
+
+    [ObservableProperty] private double? _amlab_MonitorCameraFps;
 
     partial void OnAmlab_MonitorSelectedModelChanged(VisionModel? oldValue, VisionModel? newValue)
     {
@@ -105,13 +110,21 @@ public partial class Amlab_MonitorViewModel
         if (dialog.ShowDialog(Application.Current.MainWindow) != true)
             return;
 
+        await DetectImportedImageAsync(dialog.FileName, options, token);
+    }
+
+    private async Task DetectImportedImageAsync(string path, DetectionOptions options, CancellationToken token)
+    {
+        var decision = CapturePrintDecision();
         StartDetection();
         try
         {
-            var image = await Amlab_MonitorVisionClient.ReadImageAsync(dialog.FileName, token);
-            var result = await VisionClient.DetectFrameAsync(options, image, token);
+            var image = await Amlab_MonitorVisionClient.ReadImageAsync(path, token);
+            var result = await VisionClient.DetectFrameAsync(GetDecisionInferenceOptions(options, decision), image, token);
             token.ThrowIfCancellationRequested();
             ApplyResult(image, result, options);
+            if (decision is not null)
+                await ApplyPrintDecisionsAsync(decision, options, result, new PrintDecisionTriggers(), token);
         }
         catch (Exception error)
         {
@@ -127,22 +140,34 @@ public partial class Amlab_MonitorViewModel
         }
     }
 
-    [RelayCommand(CanExecute = nameof(Amlab_MonitorCanDetect))]
+    [RelayCommand(CanExecute = nameof(CanStartCamera))]
     private async Task Amlab_MonitorStartCameraAsync(CancellationToken token)
     {
-        if (ReadOptions() is not { } options)
+        if (ReadOptions() is not { } options || _camera is not { } camera)
             return;
-        if (!Uri.TryCreate(Amlab_MonitorSnapshotUrl.Trim(), UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            Amlab_MonitorStatus = Text("请输入 HTTP 或 HTTPS 摄像头快照地址");
-            return;
-        }
 
         StartDetection();
         _cameraOptions = options;
+        var cameraFailed = false;
+        var fpsClock = new Stopwatch();
+        var fpsTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        ulong sampledFrames = 0;
+        fpsTimer.Tick += (_, _) =>
+        {
+            // ApplyResult advances the frame number once per new image, excluding cached rechecks.
+            var frames = _frameNumber;
+            Amlab_MonitorCameraFps = (frames - sampledFrames) / fpsClock.Elapsed.TotalSeconds;
+            sampledFrames = frames;
+            fpsClock.Restart();
+        };
+
         try
         {
+            await Task.Run(camera.Start, token);
+            token.ThrowIfCancellationRequested();
+            Amlab_MonitorCameraFps = 0;
+            fpsClock.Start();
+            fpsTimer.Start();
             while (!token.IsCancellationRequested)
             {
                 using var frameCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -152,14 +177,20 @@ public partial class Amlab_MonitorViewModel
                     var frameOptions = _cameraOptions;
                     var recheck = _cameraRecheck;
                     _cameraRecheck = false;
+                    var frameToken = frameCancellation.Token;
+                    var decision = recheck ? null : CapturePrintDecision();
+                    var optionsForInference = GetDecisionInferenceOptions(frameOptions, decision);
+
                     var image = recheck && _frameBytes is { } current ? current :
-                        await Amlab_MonitorVisionClient.ReadSnapshotAsync(uri, frameCancellation.Token);
-                    var result = await VisionClient.DetectFrameAsync(frameOptions, image, frameCancellation.Token);
-                    frameCancellation.Token.ThrowIfCancellationRequested();
+                        await Task.Run(() => camera.ReadJpeg(frameToken), frameToken);
+                    var result = await VisionClient.DetectFrameAsync(optionsForInference, image, frameToken);
+                    frameToken.ThrowIfCancellationRequested();
                     // Keep the displayed frame stable while a valid edit waits to be applied.
                     if (ReadOptions(reportError: false) is not { } desired || desired.Equals(frameOptions))
                         ApplyResult(image, result, frameOptions);
-                    await Task.Delay(150, frameCancellation.Token);
+                    if (decision is not null)
+                        await ApplyPrintDecisionsAsync(decision, frameOptions, result, _decisionTriggers, frameToken);
+                    await Task.Delay(150, frameToken);
                 }
                 catch (Exception) when (frameCancellation.IsCancellationRequested && !token.IsCancellationRequested)
                 {
@@ -170,11 +201,23 @@ public partial class Amlab_MonitorViewModel
         }
         catch (Exception error)
         {
+            cameraFailed = error is MvsCameraException;
             if (!token.IsCancellationRequested)
                 ShowFailure(error);
         }
         finally
         {
+            fpsTimer.Stop();
+            Amlab_MonitorCameraFps = null;
+            try { await Task.Run(camera.Stop); }
+            catch (MvsCameraException error)
+            {
+                cameraFailed = true;
+                if (!token.IsCancellationRequested)
+                    ShowFailure(error);
+            }
+            if (cameraFailed && ReferenceEquals(_camera, camera))
+                await ReleaseCameraAsync(string.IsNullOrEmpty(Amlab_MonitorError) ? Text("相机已断开。") : Amlab_MonitorError);
             _cameraOptions = null;
             _cameraRecheck = false;
             _optionUpdate?.Cancel();
@@ -201,6 +244,7 @@ public partial class Amlab_MonitorViewModel
         ResetReport();
         RefreshReport();
         Amlab_MonitorBusy = true;
+        Amlab_MonitorError = "";
         Amlab_MonitorStatus = Text("等待检测结果…");
     }
 
@@ -221,7 +265,7 @@ public partial class Amlab_MonitorViewModel
         if (!IsThreshold(Amlab_MonitorConfidence, out var confidence) || !IsThreshold(Amlab_MonitorIou, out var iou))
         {
             if (reportError)
-                Amlab_MonitorStatus = Text("置信度和 IoU 必须在 0 到 1 之间");
+                Amlab_MonitorError = Amlab_MonitorStatus = Text("置信度和 IoU 必须在 0 到 1 之间");
             return null;
         }
         return new DetectionOptions { ModelId = model.Id, Confidence = confidence, Iou = iou };
@@ -245,10 +289,13 @@ public partial class Amlab_MonitorViewModel
         _frameBytes = image;
         _detectedOptions = options;
         Amlab_MonitorCameraFrame = frame;
-        UpdateReport(result.Defects, sameFrame);
-        Amlab_MonitorStatus = result.Defects.Count == 0
+        var visibleDefects = result.Defects.Where(defect => defect.Confidence >= options.Confidence).ToArray();
+        UpdateReport(visibleDefects, sameFrame);
+        if (ReadOptions(reportError: false) is not null)
+            Amlab_MonitorError = "";
+        Amlab_MonitorStatus = visibleDefects.Length == 0
             ? Text("当前帧未检出缺陷")
-            : string.Format(Text("第 {0} 帧 · 检出 {1} 个缺陷"), _frameNumber, result.Defects.Count);
+            : string.Format(Text("第 {0} 帧 · 检出 {1} 个缺陷"), _frameNumber, visibleDefects.Length);
     }
 
     private static BitmapSource DecodeFrame(byte[] image)

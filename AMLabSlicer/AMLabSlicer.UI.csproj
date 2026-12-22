@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\Images\AMLab_logo_rgb.svg" />
+    <Resource Include="Assets\Images\Wordmarks\*.svg" />
     <Resource Include="Assets\Icons\ModelTools\*.svg" />
   </ItemGroup>
 
@@ -108,6 +109,12 @@
     <ItemGroup><AgentPublishPackage Include="$(MSBuildThisFileDirectory)../AMLabSlicer.Plugins.Agent/bin/$(Configuration)/package/**/*"/></ItemGroup>
     <Copy SourceFiles="@(AgentPublishPackage)" DestinationFiles="@(AgentPublishPackage->'$(PublishDir)extensions/amlab.agent/1.0.0/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
   </Target>
+  <!-- These runtime copies are not ordinary project references. Track them
+       through the final UI directory for Visual Studio incremental builds. -->
+  <ItemGroup>
+    <UpToDateCheckBuilt Include="$(OutputPath)enginehost/engines/atom/amlab_kinematics.dll" Original="../AMLabSlicer.EngineHost/bin/$(Configuration)/package/engines/atom/amlab_kinematics.dll" />
+    <UpToDateCheckBuilt Include="$(OutputPath)enginehost/engines/atom/AMLabSlicer.Engine.Atom.dll" Original="../AMLabSlicer.EngineHost/bin/$(Configuration)/package/engines/atom/AMLabSlicer.Engine.Atom.dll" />
+  </ItemGroup>
   <Target Name="CopyEngineHostRuntime" AfterTargets="Build">
     <ItemGroup><EngineHostRuntime Include="$(MSBuildThisFileDirectory)../AMLabSlicer.EngineHost/bin/$(Configuration)/package/**/*"/></ItemGroup>
     <Copy SourceFiles="@(EngineHostRuntime)" DestinationFiles="@(EngineHostRuntime->'$(TargetDir)enginehost/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
@@ -115,6 +122,19 @@
   <Target Name="PublishEngineHostRuntime" AfterTargets="Publish">
     <ItemGroup><EngineHostPublishRuntime Include="$(MSBuildThisFileDirectory)../AMLabSlicer.EngineHost/bin/$(Configuration)/package/**/*"/></ItemGroup>
     <Copy SourceFiles="@(EngineHostPublishRuntime)" DestinationFiles="@(EngineHostPublishRuntime->'$(PublishDir)enginehost/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true"/>
+  </Target>
+  <Target Name="VerifyKinematicsRuntime" AfterTargets="CopyEngineHostRuntime" Condition="'$(OS)' == 'Windows_NT'">
+    <GetFileHash Files="$(MSBuildThisFileDirectory)../AMLabSlicer.Kinematics.Native/bin/amlab_kinematics.dll">
+      <Output TaskParameter="Hash" PropertyName="_NativeKinematicsHash" />
+    </GetFileHash>
+    <VerifyFileHash File="$(TargetDir)amlab_kinematics.dll" Hash="$(_NativeKinematicsHash)" />
+    <VerifyFileHash File="$(TargetDir)enginehost/engines/atom/amlab_kinematics.dll" Hash="$(_NativeKinematicsHash)" />
+  </Target>
+  <Target Name="VerifyPublishedKinematics" AfterTargets="PublishEngineHostRuntime" Condition="'$(OS)' == 'Windows_NT'">
+    <GetFileHash Files="$(PublishDir)amlab_kinematics.dll">
+      <Output TaskParameter="Hash" PropertyName="_PublishedKinematicsHash" />
+    </GetFileHash>
+    <VerifyFileHash File="$(PublishDir)enginehost/engines/atom/amlab_kinematics.dll" Hash="$(_PublishedKinematicsHash)" />
   </Target>
   <ItemGroup>
     <Content Include="../docs/third-party/lucide/LICENSE" Link="notices/Lucide/LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

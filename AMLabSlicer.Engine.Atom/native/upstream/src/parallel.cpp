@@ -2,6 +2,7 @@
 // Copyright 2026 Giovanni Cocco and Inria
 
 #include "parallel.h"
+#include <algorithm>
 #include <condition_variable>
 #include <iostream>
 #include <mutex>
@@ -9,13 +10,34 @@
 #include <atomic>
 #include <thread>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+
+namespace {
+thread_local bool isPoolWorker = false;
+
+size_t workerCount() {
+    const size_t available = std::max(1u, std::thread::hardware_concurrency());
+    const char *setting = std::getenv("ATOMSLICER_THREADS");
+    if (!setting || !*setting) return available;
+
+    size_t requested = 0;
+    for (const char *p = setting; *p; ++p) {
+        if (*p < '0' || *p > '9') return available;
+        if (requested <= available) {
+            requested = requested * 10 + (*p - '0');
+        }
+    }
+    return requested ? std::min(requested, available) : available;
+}
+}
 
 class ThreadPool {
 public:
-    ThreadPool(size_t num_threads = std::thread::hardware_concurrency()) : pendingTask_(0), noPendingTask_(true) {
+    explicit ThreadPool(size_t num_threads) : pendingTask_(0), noPendingTask_(true) {
         for (size_t i = 0; i < num_threads; ++i) {
             threads_.emplace_back([this] {
+                isPoolWorker = true;
                 while (true) {
                     std::function<void()> task;
                     {
@@ -85,11 +107,20 @@ private:
 };
 
 static ThreadPool &getThreadPool() {
-    static ThreadPool pool;
+    static ThreadPool pool(workerCount());
     return pool;
 }
 
+size_t Parallel::ThreadCount() {
+    return getThreadPool().threadCount();
+}
+
 void Parallel::For(size_t start, size_t stop, std::function<void(size_t)> foo) {
+    // A worker must not wait on the same pool, which still counts its outer task.
+    if (isPoolWorker) {
+        for (size_t i = start; i < stop; ++i) foo(i);
+        return;
+    }
     auto &pool = getThreadPool();
     size_t N = pool.threadCount();
     size_t grain = (stop-start)/N + ((stop-start)%N ? 1 : 0);
@@ -106,6 +137,10 @@ void Parallel::For(size_t start, size_t stop, std::function<void(size_t)> foo) {
 }
 
 void Parallel::ForProgress(size_t start, size_t stop, std::function<void(size_t)> foo, bool quiet) {
+    if (isPoolWorker) {
+        for (size_t i = start; i < stop; ++i) foo(i);
+        return;
+    }
     auto &pool = getThreadPool();
     size_t N = pool.threadCount();
     size_t grain = (stop-start)/N + ((stop-start)%N ? 1 : 0);
@@ -141,6 +176,10 @@ void Parallel::ForProgress(size_t start, size_t stop, std::function<void(size_t)
 }
 
 void Parallel::ForGrainProgress(size_t start, size_t stop, std::function<void(size_t)> foo, size_t grain, bool quiet) {
+    if (isPoolWorker) {
+        for (size_t i = start; i < stop; ++i) foo(i);
+        return;
+    }
     auto &pool = getThreadPool();
     size_t N = (stop-start)/grain + ((stop-start)%grain ? 1 : 0);
     size_t done = 0;
@@ -179,6 +218,11 @@ void Parallel::ForGrainProgress(size_t start, size_t stop, std::function<void(si
 }
 
 bool Parallel::ForAny(size_t start, size_t stop, std::function<bool(size_t)> foo) {
+    if (isPoolWorker) {
+        bool result = false;
+        for (size_t i = start; i < stop; ++i) result |= foo(i);
+        return result;
+    }
     auto &pool = getThreadPool();
     size_t N = pool.threadCount();
     size_t grain = (stop-start)/N + ((stop-start)%N ? 1 : 0);
@@ -205,6 +249,15 @@ bool Parallel::ForAny(size_t start, size_t stop, std::function<bool(size_t)> foo
 }
 
 std::array<bool, 2> Parallel::ForAny2(size_t start, size_t stop, std::function<std::array<bool, 2>(size_t)> foo) {
+    if (isPoolWorker) {
+        std::array<bool, 2> result{false, false};
+        for (size_t i = start; i < stop; ++i) {
+            const auto value = foo(i);
+            result[0] |= value[0];
+            result[1] |= value[1];
+        }
+        return result;
+    }
     auto &pool = getThreadPool();
     size_t N = pool.threadCount();
     size_t grain = (stop-start)/N + ((stop-start)%N ? 1 : 0);
@@ -238,6 +291,18 @@ std::array<bool, 2> Parallel::ForAny2(size_t start, size_t stop, std::function<s
 }
 
 size_t Parallel::ArgMin(size_t start, size_t stop, std::function<float(size_t)> foo) {
+    if (isPoolWorker) {
+        float best = std::numeric_limits<float>::infinity();
+        size_t index = 0;
+        for (size_t i = start; i < stop; ++i) {
+            const float value = foo(i);
+            if (value < best) {
+                best = value;
+                index = i;
+            }
+        }
+        return index;
+    }
     struct FS { float f; size_t s; };
 
     auto &pool = getThreadPool();

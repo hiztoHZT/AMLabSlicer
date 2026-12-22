@@ -2,6 +2,7 @@
 
 public sealed class UserPreferences
 {
+    public const int DefaultPendingDepositOpacity = 28;
     public string Theme { get; set; } = "深色";
     public string Language { get; set; } = "zh-CN";
     public string FontFamilyName { get; set; } = "Microsoft YaHei";
@@ -14,6 +15,7 @@ public sealed class UserPreferences
     public bool EnableFXAA { get; set; } = true;
     public bool ShowEngineHostConsole { get; set; }
     public bool EnableSSAO { get; set; }
+    public int PendingDepositOpacity { get; set; } = DefaultPendingDepositOpacity;
     public bool ShowCoordinateSystem { get; set; } = true;
     public bool ShowViewCube { get; set; } = true;
     public double ViewCubeSize { get; set; } = 100;
@@ -51,6 +53,7 @@ public sealed class UserPreferences
         FontSize = double.IsFinite(FontSize) ? Math.Clamp(FontSize, 10, 20) : 12;
         SelectionOutlineThickness = double.IsFinite(SelectionOutlineThickness) ? Math.Clamp(SelectionOutlineThickness, 0.5, 4) : 0.8;
         ViewCubeSize = NormalizeViewCubeSize(ViewCubeSize);
+        PendingDepositOpacity = Math.Clamp(PendingDepositOpacity, 0, 100);
         UndoStackDepth = Math.Clamp(UndoStackDepth, 0, 200);
         DeveloperPanelWidth = double.IsFinite(DeveloperPanelWidth) ? Math.Clamp(DeveloperPanelWidth, 300, 600) : 360;
     }

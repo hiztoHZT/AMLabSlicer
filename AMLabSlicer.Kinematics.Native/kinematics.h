@@ -25,5 +25,7 @@ AMLAB_API int amlab_plan(const double* points,int count,const double* limits,dou
 AMLAB_API int amlab_analyze(const double* poses,const double* deposit,int count,double* out);
 AMLAB_API int amlab_segment_bounds(const double* q0,const double* q1,double* bounds);
 AMLAB_API int amlab_refine(const double* input,int count,const double* limits,double firstLayer,const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis);
+// Each refined endpoint inherits the original destination waypoint of its incoming segment.
+AMLAB_API int amlab_refine_indexed(const double* input,int count,const double* limits,double firstLayer,const double* opts,int capacity,double* output,int* outputCount,int* errorPoint,int* errorAxis,int* sourceIndices);
 
 AMLAB_API int amlab_refinement_failure(double* output);

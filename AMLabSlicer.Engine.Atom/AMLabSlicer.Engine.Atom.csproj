@@ -18,6 +18,9 @@
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)/native/build.ps1&quot;" />
   </Target>
   <ItemGroup><AtomNativeSource Include="native/upstream/src/*.cpp;native/upstream/src/*.h" /></ItemGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <UpToDateCheckBuilt Include="bin/$(Configuration)/package/amlab_kinematics.dll" Original="../AMLabSlicer.Kinematics.Native/bin/amlab_kinematics.dll" />
+  </ItemGroup>
   <Target Name="StageAtomPackage" AfterTargets="Build">
     <ItemGroup>
       <AtomPackageFiles Include="$(TargetPath);$(TargetDir)$(AssemblyName).exe;$(TargetDir)$(AssemblyName).deps.json;$(TargetDir)$(AssemblyName).runtimeconfig.json" />

@@ -353,11 +353,11 @@ void Machine::addPlatformAndCenter(Toolpath &toolpath, float width, float height
         for (size_t i = 0; i < size_t(size[2] / height) - 1; ++i) {
             float z = (i + 1) * height;
 
-            toolpathPlatform.push_back({ offset+Vec3(0, 0, z), Vec3(0, 0, 1), false });
-            toolpathPlatform.push_back({ offset+Vec3(0, size[1], z), Vec3(0, 0, 1), true });
-            toolpathPlatform.push_back({ offset+Vec3(size[0], size[1], z), Vec3(0, 0, 1), true });
-            toolpathPlatform.push_back({ offset+Vec3(size[0], 0, z), Vec3(0, 0, 1), true });
-            toolpathPlatform.push_back({ offset+Vec3(0, 0, z), Vec3(0, 0, 1), true });
+            toolpathPlatform.push_back({ offset+Vec3(0, 0, z), Vec3(0, 0, 1), false, i });
+            toolpathPlatform.push_back({ offset+Vec3(0, size[1], z), Vec3(0, 0, 1), true, i });
+            toolpathPlatform.push_back({ offset+Vec3(size[0], size[1], z), Vec3(0, 0, 1), true, i });
+            toolpathPlatform.push_back({ offset+Vec3(size[0], 0, z), Vec3(0, 0, 1), true, i });
+            toolpathPlatform.push_back({ offset+Vec3(0, 0, z), Vec3(0, 0, 1), true, i });
 
             if (i >= size_t(size[2] / height - 3)) {
                 float infillPercentage = 0.2;
@@ -366,22 +366,22 @@ void Machine::addPlatformAndCenter(Toolpath &toolpath, float width, float height
                     for (size_t j = 1; j < size_t(size[1] / width * infillPercentage); ++j) {
                         float y = j * width / infillPercentage;
                         if (j % 2 == 0) {
-                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                         } else {
-                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                         }
                     }
                 } else {
                     for (size_t j = 1; j < size_t(size[0] / width * infillPercentage); ++j) {
                         float x = j * width / infillPercentage;
                         if (j % 2 == 0) {
-                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), true, i });
                         } else {
-                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), true, i });
                         }
                     }
                 }
@@ -391,22 +391,22 @@ void Machine::addPlatformAndCenter(Toolpath &toolpath, float width, float height
                     for (size_t j = 1; j < size_t(size[1] / width); ++j) {
                         float y = j * width;
                         if (j % 2 == 0) {
-                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                         } else {
-                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                         }
                     }
                 } else {
                     for (size_t j = 1; j < size_t(size[0] / width); ++j) {
                         float x = j * width;
                         if (j % 2 == 0) {
-                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), true, i });
                         } else {
-                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), false });
-                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), true });
+                            toolpathPlatform.push_back({ offset+Vec3(x, size[1] - 0.5 * width, z), Vec3(0, 0, 1), false, i });
+                            toolpathPlatform.push_back({ offset+Vec3(x, 0.5 * width, z), Vec3(0, 0, 1), true, i });
                         }
                     }
                 }
@@ -415,11 +415,11 @@ void Machine::addPlatformAndCenter(Toolpath &toolpath, float width, float height
                 for (size_t j = 1; j < size_t(size[1] / width * infillPercentage); ++j) {
                     float y = j * width / infillPercentage;
                     if (j % 2 == 0) {
-                        toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false });
-                        toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true });
+                        toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                        toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                     } else {
-                        toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false });
-                        toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true });
+                        toolpathPlatform.push_back({ offset+Vec3(size[0] - 0.5 * width, y, z), Vec3(0, 0, 1), false, i });
+                        toolpathPlatform.push_back({ offset+Vec3(0.5 * width, y, z), Vec3(0, 0, 1), true, i });
                     }
                 }
             }
@@ -427,7 +427,9 @@ void Machine::addPlatformAndCenter(Toolpath &toolpath, float width, float height
 
         moveToolpathXY(toolpathPlatform, offsetXY);
     }
-    for (const auto &p : toolpath.getToolpath()) {
+    const size_t platformLayers = toolpathPlatform.empty() ? 0 : toolpathPlatform.back().layer + 1;
+    for (auto p : toolpath.getToolpath()) {
+        p.layer += platformLayers;
         toolpathPlatform.push_back(p);
     }
     toolpath.getToolpath() = std::move(toolpathPlatform);
@@ -442,6 +444,9 @@ void Machine::toolpathToGCode(const Toolpath &toolpath, const char *path, float 
     bool isFanOn = false, needPrime = true;
     for (size_t i = 0; i < waypoints.size(); ++i) {
         printProgress(i/float(waypoints.size()-1));
+
+        if (i == 0 || waypoints[i].layer != waypoints[i-1].layer)
+            gcode << ";LAYER:" << waypoints[i].layer << "\n";
 
         if (needPrime && waypoints[i].deposition) {
             gcode << "G1 E" << std::setprecision(2) << RETRACT_LENGTH << " F" << std::setprecision(0) << RETRACT_SPEED << " ; prime\n";
@@ -496,6 +501,9 @@ void Machine::toolpathToGCode3Axis(const Toolpath &toolpath, const char *path, f
     bool isFanOn = false, needPrime = true;
     for (size_t i = 0; i < waypoints.size(); ++i) {
         printProgress(i/float(waypoints.size()-1));
+
+        if (i == 0 || waypoints[i].layer != waypoints[i-1].layer)
+            gcode << ";LAYER:" << waypoints[i].layer << "\n";
 
         if (needPrime && waypoints[i].deposition) {
             gcode << "G1 E" << std::setprecision(2) << RETRACT_LENGTH << " F" << std::setprecision(0) << RETRACT_SPEED << " ; prime\n";

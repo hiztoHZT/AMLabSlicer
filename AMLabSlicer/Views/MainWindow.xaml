@@ -26,6 +26,9 @@
         <DataTemplate DataType="{x:Type viewmodel:PrepareWorkspaceViewModel}">
             <views:PrepareWorkspaceView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodel:PreviewWorkspaceViewModel}">
+            <views:PreviewWorkspaceView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type monitor:Amlab_MonitorViewModel}">
             <monitor:Amlab_MonitorView/>
         </DataTemplate>
@@ -63,8 +66,9 @@
 
                 <MenuItem Header="{loc:Text Key='设置'}" Style="{StaticResource TopLevelHeaderStyle}">
                     <MenuItem Header="{loc:Text Key='打印机'}" Command="{Binding OpenPrintersCommand}" Style="{StaticResource SubmenuItemStyle}"/>
-                    <MenuItem Header="{loc:Text Key='缺陷检测配置'}" Visibility="Collapsed" Command="{Binding OpenAmlab_MonitorSettingsCommand}" Style="{StaticResource SubmenuItemStyle}"/>
+                    <MenuItem Header="{loc:Text Key='缺陷检测配置'}" Command="{Binding OpenAmlab_MonitorSettingsCommand}" Style="{StaticResource SubmenuItemStyle}"/>
                     <MenuItem Header="{loc:Text Key='设备连接'}" Command="{Binding OpenDeviceCommand}" Style="{StaticResource SubmenuItemStyle}"/>
+                    <MenuItem Header="{loc:Text Key='摄像头连接'}" Command="{Binding OpenCameraConnectionCommand}" Style="{StaticResource SubmenuItemStyle}"/>
                     <MenuItem Header="{loc:Text Key='首选项...'}" Command="{Binding OpenPreferencesCommand}" Style="{StaticResource SubmenuItemStyle}"/>
                 </MenuItem>
                 <MenuItem Header="{loc:Text Key='插件'}" Style="{StaticResource TopLevelHeaderStyle}">
@@ -108,6 +112,12 @@
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Setter Property="Command" Value="{Binding PrepareWorkspace.TogglePanelCommand}"/>
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPreviewWorkspaceActive}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Setter Property="Command" Value="{Binding PreviewWorkspace.ToggleSourcePanelCommand}"/>
+                                    <Setter Property="ToolTip" Value="{loc:Text Key='展开/收起 G-code 面板'}"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{loc:Text Key='展开/收起 G-code 面板'}"/>
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsAmlab_MonitorWorkspaceActive}" Value="True">
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Setter Property="Command" Value="{Binding CurrentWorkspace.ToggleAmlab_MonitorCameraPanelCommand}"/>
@@ -134,7 +144,17 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="{loc:Text Key='预览'}" Style="{StaticResource WorkspaceNavButtonStyle}"/>
+                    <Button Content="{loc:Text Key='预览'}" Command="{Binding ShowPreviewWorkspaceCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource WorkspaceNavButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPreviewWorkspaceActive}" Value="True">
+                                        <Setter Property="Tag" Value="active"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Content="{loc:Text Key='设备'}" Command="{Binding ShowAmlab_MonitorWorkspaceCommand}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource WorkspaceNavButtonStyle}">
@@ -156,6 +176,12 @@
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Setter Property="Command" Value="{Binding PrepareWorkspace.ToggleAgentPanelCommand}"/>
                                     <Setter Property="ToolTip" Value="{loc:Text Key='展开/收起插件面板'}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPreviewWorkspaceActive}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Setter Property="Command" Value="{Binding PreviewWorkspace.ToggleInspectorPanelCommand}"/>
+                                    <Setter Property="ToolTip" Value="{loc:Text Key='展开/收起预览检查面板'}"/>
+                                    <Setter Property="AutomationProperties.Name" Value="{loc:Text Key='展开/收起预览检查面板'}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsAmlab_MonitorWorkspaceActive}" Value="True">
                                     <Setter Property="Visibility" Value="Visible"/>

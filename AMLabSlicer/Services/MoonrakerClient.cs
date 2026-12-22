@@ -28,7 +28,8 @@ public sealed class MoonrakerClient : IDisposable
         return uri;
     }
 
-    private async Task<JsonElement> SendAsync(HttpRequestMessage request, CancellationToken token, bool includeDeviceError = false)
+    private async Task<JsonElement> SendAsync(HttpRequestMessage request, CancellationToken token, bool includeDeviceError = false,
+        Action<TimeSpan>? readServerClockOffset = null)
     {
         using (request)
         using (var response = await http.SendAsync(request, token))
@@ -48,6 +49,9 @@ public sealed class MoonrakerClient : IDisposable
                 }
                 throw new HttpRequestException($"Moonraker HTTP {(int)response.StatusCode}：{response.ReasonPhrase}。401/403 请检查 API Key 或授权配置；写入失败后请先刷新状态，不要盲目重试。", null, response.StatusCode);
             }
+            if (readServerClockOffset is not null && response.Headers.Date is { } serverTime)
+                readServerClockOffset(serverTime - DateTimeOffset.UtcNow);
+
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
             if (json.RootElement.TryGetProperty("error", out _)) throw new InvalidOperationException("Moonraker 返回 API 错误，请检查设备网页日志。");
             return json.RootElement.GetProperty("result").Clone();
@@ -99,15 +103,16 @@ public sealed class MoonrakerClient : IDisposable
             ? number : null;
     }
 
-    internal async Task<string> ReadConsoleHistoryAsync(CancellationToken token)
+    internal async Task<(MoonrakerConsoleEntry[] Entries, TimeSpan? ServerClockOffset)> ReadConsoleHistoryAsync(CancellationToken token)
     {
-        var result = await SendAsync(new(HttpMethod.Get, "server/gcode_store?count=100"), token);
-        var entries = result.GetProperty("gcode_store").EnumerateArray();
-        return string.Join(Environment.NewLine, entries.Select(entry =>
-        {
-            var message = ReadText(entry, "message") ?? "";
-            return ReadText(entry, "type") == "command" ? $"> {message}" : message;
-        }));
+        TimeSpan? offset = null;
+        var result = await SendAsync(new(HttpMethod.Get, "server/gcode_store?count=100"), token,
+            readServerClockOffset: value => offset = value);
+        var entries = result.GetProperty("gcode_store").EnumerateArray()
+            .Select(entry => new MoonrakerConsoleEntry(ReadText(entry, "message") ?? "",
+                ReadText(entry, "type") == "command", ReadNumber(entry, "time") ?? 0))
+            .ToArray();
+        return (entries, offset);
     }
 
     internal async Task SendConsoleCommandAsync(string command, bool emergencyStop, CancellationToken token)
@@ -144,6 +149,8 @@ public sealed class MoonrakerClient : IDisposable
     }
     public void Dispose() => http.Dispose();
 }
+
+internal sealed record MoonrakerConsoleEntry(string Message, bool IsCommand, double Time);
 
 public sealed record MoonrakerTelemetry(string? KlipperState, string? PrintState, string? Filename,
     double? Progress, double? NozzleTemperature, double? NozzleTarget, double? BedTemperature, double? BedTarget);

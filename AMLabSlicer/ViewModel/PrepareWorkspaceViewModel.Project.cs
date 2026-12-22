@@ -1,4 +1,6 @@
 using AMLabSlicer.Services;
+using AMLabSlicer.Core.Parameters;
+using System.Globalization;
 using AMLabSlicer.Grpc;
 using HelixToolkit.Wpf.SharpDX;
 
@@ -33,6 +35,22 @@ public partial class PrepareWorkspaceViewModel
             throw new InvalidOperationException("当前打印机存储不支持打开工程。");
         var library = printers.Snapshot();
         var printer = document.Printer.Clone();
+        if (document.AlgorithmId == "atom.nonplanar.v1")
+        {
+            var values = document.Parameters.ToDictionary(p => p.Key,
+                p => Convert.ToString(p.Value, CultureInfo.InvariantCulture) ?? "");
+            AtomProcessParameters.Upgrade(values, AtomProcessParameters.Nozzle(printer));
+            document.Parameters.RemoveAll(p => p.Key is "atom.layer_height_ratio" or "atom.flow_ratio" ||
+                AtomProcessParameters.Fields.Any(field => field.Key == p.Key));
+            document.Parameters.InsertRange(0, AtomProcessParameters.Fields.Select(field => new SliceParameter
+            {
+                Key = field.Key, DisplayName = field.Label, Category = AtomProcessParameters.Category,
+                Subcategory = field.Group, Unit = field.Unit, Description = field.Help,
+                Value = values.TryGetValue(field.Key, out var value)
+                    ? double.Parse(value, CultureInfo.InvariantCulture) : field.Default,
+                ControlType = UIControlType.NumericBox, MinValue = field.Min, MaxValue = field.Max, Step = field.Step
+            }));
+        }
         // Preserve existing user profiles; reuse an identical snapshot when possible.
         var existing = library.Printers.FirstOrDefault(p => System.Text.Json.JsonSerializer.Serialize(p) == System.Text.Json.JsonSerializer.Serialize(printer));
         if (existing == null)

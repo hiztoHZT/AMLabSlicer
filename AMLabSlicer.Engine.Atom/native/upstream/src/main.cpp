@@ -18,7 +18,7 @@ int main (int argc, char* argv[]) {
         << "[-b bottom_tilt_angle] : Maximum tilting angle for bottom surfaces in degrees [default: 2]" << std::endl
         << "[-3 3axis.gcode] : 3-axis GCode path, the normals are still provided in a comment on each line" << std::endl
         << "[-5 5axis.gcode] : 5-axis GCode path, for the 3Z kinematics RatRig" << std::endl
-        << "[-w toolpath.txt] : Complete machine-independent waypoints (T/D, XYZ, normal)" << std::endl
+        << "[-w toolpath.txt] : Complete machine-independent waypoints (T/D, XYZ, normal, source layer)" << std::endl
         << "[-p toolpath.ply] : Toolpath as PLY polyline" << std::endl
         << "[-i infill_type] : Infill type:" << std::endl
         << "    0 -> Full" << std::endl

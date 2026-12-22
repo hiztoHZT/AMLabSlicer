@@ -5,6 +5,8 @@
 #include "curve.h"
 #include "bvhpoint.h"
 #include "bvhtriangle.h"
+#include "parallel.h"
+#include <algorithm>
 #include <iomanip>
 #include <string>
 #include <sstream>
@@ -21,10 +23,9 @@ Toolpath::Toolpath(const std::vector<Mesh> &layers, const SDF &sdf, const std::v
         }
     }
 
-    float maxZ = 0.0f;
-    for (size_t i = 0; i < layers.size(); ++i) {
-        if (!quiet) printProgress(float(i)/(layers.size()-1));
-        if (!layers[i].vertices.size() || !layers[i].triangles.size()) continue;
+    using Cycles = std::vector<std::vector<std::array<Vec3, 2>>>;
+    auto generateLayer = [&](size_t i) -> Cycles {
+        if (layers[i].vertices.empty() || layers[i].triangles.empty()) return {};
 
         std::vector<float> directions(layers[i].vertices.size()/3, ((i+zigzagOffset) % 4) * 0.25*M_PI);
 
@@ -62,8 +63,11 @@ Toolpath::Toolpath(const std::vector<Mesh> &layers, const SDF &sdf, const std::v
 
         Curve curve(layers[i].vertices.data(), layers[i].vertices.size()/3, layers[i].triangles.data(), layers[i].triangles.size()/3,
                     width, sdf, directions.data(), Stripe::Printing, true, holeClosing, true);
-        auto cycles = curve.getCycles();
+        return curve.getCycles();
+    };
 
+    float maxZ = 0.0f;
+    auto appendLayer = [&](const Cycles &cycles, size_t layer) {
         for (const auto &cycle : cycles) {
             if (cycle.size() < 2) continue;
             if (toolpath.size()) lastPoint = toolpath.back().position;
@@ -93,10 +97,10 @@ Toolpath::Toolpath(const std::vector<Mesh> &layers, const SDF &sdf, const std::v
                     pos1 = pos1.clamp(minAABB-4.0*width, maxAABB+4.0*width);
                 }
 
-                toolpath.push_back({pos0+0.5*height*norm0, norm0, false});
-                toolpath.push_back({pos0+0.5*height*norm0, Vec3(0,0,1), false});
-                toolpath.push_back({pos1+0.5*height*norm1, Vec3(0,0,1), false});
-                toolpath.push_back({pos1+0.5*height*norm1, norm1, false});
+                toolpath.push_back({pos0+0.5*height*norm0, norm0, false, layer});
+                toolpath.push_back({pos0+0.5*height*norm0, Vec3(0,0,1), false, layer});
+                toolpath.push_back({pos1+0.5*height*norm1, Vec3(0,0,1), false, layer});
+                toolpath.push_back({pos1+0.5*height*norm1, norm1, false, layer});
                 travels++;
             }
 
@@ -105,13 +109,33 @@ Toolpath::Toolpath(const std::vector<Mesh> &layers, const SDF &sdf, const std::v
                 Vec3 pos = cycle[idx][0];
                 Vec3 norm = normals[bvh.nearestPointIndex(cycle[idx][0])];
                 maxZ = std::max(maxZ, pos.z);
-                toolpath.push_back({pos+0.5*height*norm, norm, j > 0});
+                toolpath.push_back({pos+0.5*height*norm, norm, j > 0, layer});
             }
         }
+    };
+
+    // Each Curve owns its geometry. Keep only a bounded batch of results, and
+    // append in layer order because travel moves depend on lastPoint and maxZ.
+    constexpr size_t maxConcurrentLayers = 8;
+    const size_t batchSize = std::min(Parallel::ThreadCount(), maxConcurrentLayers);
+    for (size_t begin = 0; begin < layers.size();) {
+        const size_t count = std::min(batchSize, layers.size() - begin);
+        if (count == 1) {
+            appendLayer(generateLayer(begin), begin);
+            ++begin;
+        } else {
+            std::vector<Cycles> batch(count);
+            Parallel::ForGrainProgress(0, count, [&](size_t i) {
+                batch[i] = generateLayer(begin + i);
+            }, 1, true);
+            for (size_t i = 0; i < count; ++i) appendLayer(batch[i], begin + i);
+            begin += count;
+        }
+        if (!quiet) printProgress(float(begin) / layers.size());
     }
     if (toolpath.size()) {
         Vec3 pos(toolpath.back().position.x, toolpath.back().position.y, maxZ+4.0f*height);
-        toolpath.push_back({ pos, Vec3(0,0,1), false });
+        toolpath.push_back({ pos, Vec3(0,0,1), false, toolpath.back().layer });
     }
 
     if (!quiet) {
@@ -220,6 +244,7 @@ void Toolpath::tessellateNormals(float angle) {
                 point.position = toolpath[i-1].position*(1-t) + toolpath[i].position*t;
                 point.normal = (toolpath[i-1].normal*(1-t) + toolpath[i].normal*t).normalize();
                 point.deposition = toolpath[i].deposition;
+                point.layer = toolpath[i].layer;
                 toolpathTessellated.push_back(point);   
             }
         } else {
@@ -236,7 +261,7 @@ void Toolpath::saveToCSV(const char *path) const {
     for (const auto &waypoint : toolpath) {
         toolpathFile << (waypoint.deposition ? "D " : "T ")
                      << waypoint.position.x << " " << waypoint.position.y << " " << waypoint.position.z << " "
-                     << waypoint.normal.x << " " << waypoint.normal.y << " " << waypoint.normal.z << std::endl;
+                     << waypoint.normal.x << " " << waypoint.normal.y << " " << waypoint.normal.z << " " << waypoint.layer << std::endl;
     }
     toolpathFile.close();
 }

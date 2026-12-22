@@ -90,6 +90,19 @@
                         <CheckBox Grid.Column="1" IsChecked="{Binding EnableSSAO}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
                         <TextBlock Text="{loc:Text Key='SSAO 可改善凹凸阴影，同时增加 GPU 开销。'}" Style="{StaticResource SettingsHint}"/>
+                        <Grid Margin="0,4" MinHeight="{DynamicResource UiParameterRowHeight}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Text Key='未打印料道不透明度'}" Style="{StaticResource SettingsLabel}"/>
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Slider x:Name="PendingDepositOpacitySlider" Value="{Binding PendingDepositOpacity, Mode=TwoWay}"
+                                        Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="10"
+                                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center"
+                                        AutomationProperties.Name="{loc:Text Key='未打印料道不透明度'}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding PendingDepositOpacity, StringFormat='{}{0}%'}"
+                                           MinWidth="48" TextAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
                     </StackPanel></Border>
                     <Border Style="{StaticResource SettingsCardStyle}"><StackPanel>
                         <TextBlock Text="{loc:Text Key='视图辅助'}" Style="{StaticResource SettingsHeading}"/>

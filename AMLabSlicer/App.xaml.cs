@@ -137,6 +137,9 @@ namespace AMLabSlicer
             // Never block the WPF dispatcher: plugin commands may finish on this thread.
             await ApplicationShutdownController.RunStageAsync("startup cancellation",
                 () => _startupCancellation.CancelAsync(), TimeSpan.FromSeconds(1));
+            var cameraShutdown = MainWindow?.DataContext is MainWindowViewModel main
+                ? ApplicationShutdownController.RunStageAsync("monitor", main.CloseMonitoringAsync, TimeSpan.FromSeconds(4))
+                : Task.CompletedTask;
             var engineShutdown = Task.Run(async () =>
             {
                 try { await _engineHost.StopConnectedHostAsync(); }
@@ -151,7 +154,7 @@ namespace AMLabSlicer
                 }, TimeSpan.FromSeconds(3));
 
             // Independent stages must still run if a plugin faults or ignores cancellation.
-            await Task.WhenAll(
+            await Task.WhenAll(cameraShutdown,
                 ApplicationShutdownController.RunStageAsync("vision", () => Task.Run(_yolo11.Dispose), TimeSpan.FromSeconds(3)),
                 ApplicationShutdownController.RunStageAsync("engine", () => engineShutdown, TimeSpan.FromSeconds(5)));
             if (host != null)

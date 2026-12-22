@@ -65,6 +65,7 @@ public partial class MainWindowViewModel
         {
             var document = await Task.Run(() => ProjectFile.Load(dialog.FileName));
             PrepareWorkspace.RestoreProject(document);
+            PreviewWorkspace.ClearLatest();
             CurrentWorkspace = PrepareWorkspace;
             ProjectPath = dialog.FileName;
         }

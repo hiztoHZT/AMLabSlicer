@@ -14,14 +14,16 @@ namespace AMLabSlicer.ViewModel
     public partial class MainWindowViewModel : ObservableObject
     {
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsPrepareWorkspaceActive), nameof(IsAmlab_MonitorWorkspaceActive))]
+        [NotifyPropertyChangedFor(nameof(IsPrepareWorkspaceActive), nameof(IsPreviewWorkspaceActive), nameof(IsAmlab_MonitorWorkspaceActive))]
         [NotifyCanExecuteChangedFor(nameof(LoadModelCommand), nameof(ImportDroppedModelsCommand), nameof(UndoCommand), nameof(RedoCommand))]
         private ObservableObject _currentWorkspace;
 
         public PrepareWorkspaceViewModel PrepareWorkspace { get; }
+        public PreviewWorkspaceViewModel PreviewWorkspace { get; }
         private readonly Amlab_MonitorViewModel _amlab_MonitorWorkspace;
 
         public bool IsPrepareWorkspaceActive => ReferenceEquals(CurrentWorkspace, PrepareWorkspace);
+        public bool IsPreviewWorkspaceActive => ReferenceEquals(CurrentWorkspace, PreviewWorkspace);
         public bool IsAmlab_MonitorWorkspaceActive => ReferenceEquals(CurrentWorkspace, _amlab_MonitorWorkspace);
 
         private readonly IUserDialogService _dialogs;
@@ -34,6 +36,12 @@ namespace AMLabSlicer.ViewModel
             _modelImporter = modelImporter;
             _amlab_MonitorWorkspace = yolo11 is null ? new Amlab_MonitorViewModel() : new Amlab_MonitorViewModel(yolo11);
             PrepareWorkspace = prepVM;
+            PreviewWorkspace = new PreviewWorkspaceViewModel(prepVM);
+            prepVM.PreviewResultReady += (artifact, request, fileInfo) =>
+            {
+                PreviewWorkspace.SetLatest(artifact, request, fileInfo);
+                ShowPreviewWorkspace();
+            };
             _currentWorkspace = prepVM;
             if (plugins is not null)
             {
@@ -53,7 +61,15 @@ namespace AMLabSlicer.ViewModel
         private void ShowPrepareWorkspace() => CurrentWorkspace = PrepareWorkspace;
 
         [RelayCommand]
+        private void ShowPreviewWorkspace() => CurrentWorkspace = PreviewWorkspace;
+
+        [RelayCommand]
         private void ShowAmlab_MonitorWorkspace() => CurrentWorkspace = _amlab_MonitorWorkspace;
+
+        [RelayCommand]
+        private void OpenCameraConnection() => _amlab_MonitorWorkspace.OpenCameraConnectionCommand.Execute(null);
+
+        internal Task CloseMonitoringAsync() => _amlab_MonitorWorkspace.CloseMonitoringAsync();
 
         private AMLabSlicer.Views.DeviceControlWindow? deviceWindow;
         [RelayCommand]
@@ -168,8 +184,7 @@ namespace AMLabSlicer.ViewModel
         private void OpenAmlab_MonitorSettings()
         {
             var (saved, selectedModelId) = _dialogs.OpenAmlab_MonitorSettings();
-            if (saved)
-                _amlab_MonitorWorkspace.RequestModelCatalogRefresh(selectedModelId);
+            _amlab_MonitorWorkspace.RequestModelCatalogRefresh(saved ? selectedModelId : null);
         }
         [RelayCommand] private void OpenExtensions() => _dialogs.OpenExtensions("amlab.agent");
         [RelayCommand] private void OpenExtensionManagement() => _dialogs.OpenExtensions("插件管理");

@@ -45,7 +45,7 @@
         <Viewbox Width="16" Height="16"><Path x:Name="LockIcon" Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M5,11 H19 Q21,11 21,13 V20 Q21,22 19,22 H5 Q3,22 3,20 V13 Q3,11 5,11 M7,11 V7 A5,5 0 0 1 17,7"/></Viewbox>
        </Button>
        <Button Grid.Column="4" Command="{Binding ToggleVisibilityCommand}" IsEnabled="{Binding CanToggleVisibility}" ToolTip="{loc:Text Key='显示/隐藏'}" Style="{StaticResource ObjectIconButton}">
-        <Viewbox Width="16" Height="16"><Path x:Name="EyeIcon" Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2,12 C6,1 18,1 22,12 C18,23 6,23 2,12 M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12"/></Viewbox>
+        <Viewbox Width="16" Height="16"><Path x:Name="EyeIcon" Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource VisibilityEyeIconGeometry}"/></Viewbox>
        </Button>
       </Grid>
      </Border>
@@ -54,7 +54,7 @@
      <DataTemplate.Triggers>
       <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionHighlightBrush}"/><Setter TargetName="NameLabel" Property="Foreground" Value="{DynamicResource AccentBrush}"/></DataTrigger>
       <DataTrigger Binding="{Binding IsEffectivelyLocked}" Value="True"><Setter TargetName="LockIcon" Property="Data" Value="M5,11 H19 Q21,11 21,13 V20 Q21,22 19,22 H5 Q3,22 3,20 V13 Q3,11 5,11 M7,11 V7 A5,5 0 0 1 17,7 V11"/><Setter TargetName="LockIcon" Property="Stroke" Value="{DynamicResource ObjectLockedBrush}"/><Setter TargetName="ObjectStateMarker" Property="Foreground" Value="{DynamicResource ObjectLockedBrush}"/></DataTrigger>
-      <DataTrigger Binding="{Binding IsEffectivelyVisible}" Value="False"><Setter TargetName="EyeIcon" Property="Data" Value="M2,2 L22,22 M9,5 C14,2 19,5 22,12 L19,16 M6,6 C4,8 3,10 2,12 C6,21 13,23 18,18 M10,10 A3,3 0 0 0 14,14"/><Setter TargetName="NameLabel" Property="Opacity" Value="0.45"/><Setter TargetName="ObjectStateMarker" Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/></DataTrigger>
+      <DataTrigger Binding="{Binding IsEffectivelyVisible}" Value="False"><Setter TargetName="EyeIcon" Property="Data" Value="{StaticResource VisibilityEyeOffIconGeometry}"/><Setter TargetName="NameLabel" Property="Opacity" Value="0.45"/><Setter TargetName="ObjectStateMarker" Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/></DataTrigger>
      </DataTemplate.Triggers>
     </DataTemplate>
  </UserControl.Resources>

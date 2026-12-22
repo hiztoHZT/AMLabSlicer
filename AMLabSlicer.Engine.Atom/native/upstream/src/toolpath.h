@@ -12,6 +12,7 @@ public:
         Vec3 position;
         Vec3 normal;
         bool deposition;
+        size_t layer; // Zero-based source layer, carried by the incoming move.
     };
 
     struct Mesh {
